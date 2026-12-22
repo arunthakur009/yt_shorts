@@ -1,0 +1,18 @@
+template_name: documentary
+description: Evidence-driven narrative Short with clear archival framing and pacing.
+video:
+  width: 1080
+  height: 1920
+  fps: 30
+  aspect_ratio: "9:16"
+  target_duration: 50
+  minimum_duration: 30
+  maximum_duration: 60
+creative:
+  visual_style: documentary
+  visual_backend: code_driven
+  narration: true
+  captions: true
+publishing:
+  mode: approval_required
+  default_visibility: private

@@ -1,0 +1,13 @@
+{
+  "name": "beyond-the-unknown-studio-three-runner",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Deterministic Three.js + Headless Chromium scene renderer for Beyond the Unknown Studio",
+  "dependencies": {
+    "gsap": "3.15.1",
+    "hyperframes": "0.10.63",
+    "playwright-core": "^1.49.1",
+    "three": "^0.174.0"
+  }
+}

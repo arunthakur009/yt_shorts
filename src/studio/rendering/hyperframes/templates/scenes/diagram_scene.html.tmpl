@@ -1,0 +1,104 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      background: __BG_CSS__;
+      font-family: "Inter", sans-serif;
+    }
+    #__SID__-stage {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: __PAD_TOP__px __PAD_X__px;
+    }
+    #__SID__-title {
+      font-family: "Montserrat", sans-serif;
+      font-size: __TITLE_SIZE__px;
+      font-weight: 800;
+      color: #f8fafc;
+      margin-bottom: __GAP_LG__px;
+      text-align: center;
+    }
+    #__SID__-diagram {
+      width: 82%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .__SID__-node {
+      width: 100%;
+      padding: __NODE_PAD_Y__px __NODE_PAD_X__px;
+      border-radius: __NODE_RADIUS__px;
+      background: rgba(24, 38, 68, 0.92);
+      border: 2px solid __ACCENT_COLOR__;
+      color: #f8fafc;
+      font-size: __NODE_FONT__px;
+      font-weight: 700;
+      text-align: center;
+    }
+    .__SID__-edge {
+      width: __EDGE_W__px;
+      height: __EDGE_H__px;
+      display: block;
+    }
+    #__SID__-caption {
+      position: absolute;
+      left: 10%;
+      right: 10%;
+      bottom: 12%;
+      padding: __CAP_PAD_Y__px __CAP_PAD_X__px;
+      border-radius: __CAP_RADIUS__px;
+      background: rgba(10, 14, 24, 0.82);
+      border: 2px solid __ACCENT_COLOR__;
+      color: #f8fafc;
+      font-size: __CAP_SIZE__px;
+      font-weight: 700;
+      text-align: center;
+      __CAPTION_DISPLAY__
+    }
+  </style>
+  <div
+    id="root"
+    data-composition-id="__SCENE_ID__"
+    data-width="__WIDTH__"
+    data-height="__HEIGHT__"
+  >
+    <div id="__SID__-clip" class="clip" data-start="0" data-duration="__DURATION__" data-track-index="0" style="position:absolute;inset:0;">
+      <div id="__SID__-stage">
+        <h2 id="__SID__-title">__TITLE__</h2>
+        <div id="__SID__-diagram">__NODES_AND_EDGES_HTML__</div>
+        <div id="__SID__-caption">__CAPTION_TEXT__</div>
+      </div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    __TRANSITION_IN_JS__
+    const nodes = Array.from(document.querySelectorAll(".__SID__-node"));
+    const edges = Array.from(document.querySelectorAll(".__SID__-edge-line"));
+    const spanWindow = Math.max(0.25, __ACTIVE_DUR__ * 0.72);
+    const step = nodes.length > 0 ? spanWindow / nodes.length : 0.25;
+    nodes.forEach((node, idx) => {
+      const startAt = idx * step;
+      tl.fromTo(
+        node,
+        { opacity: 0.15, y: 18, scale: 0.94 },
+        { opacity: 1.0, y: 0, scale: 1.0, duration: Math.min(0.32, Math.max(0.12, step * 0.9)), ease: "power2.out" },
+        startAt
+      );
+      if (idx < edges.length) {
+        tl.to(
+          edges[idx],
+          { strokeDashoffset: 0, autoRound: false, duration: Math.min(0.25, Math.max(0.1, step * 0.75)), ease: "power1.out" },
+          startAt + step * 0.35
+        );
+      }
+    });
+    __TRANSITION_OUT_JS__
+    window.__timelines["__SCENE_ID__"] = tl;
+  </script>
+</template>

@@ -1,0 +1,18 @@
+template_name: cinematic
+description: Dramatic, high-contrast code-driven storytelling for YouTube Shorts.
+video:
+  width: 1080
+  height: 1920
+  fps: 30
+  aspect_ratio: "9:16"
+  target_duration: 45
+  minimum_duration: 30
+  maximum_duration: 60
+creative:
+  visual_style: cinematic
+  visual_backend: code_driven
+  narration: true
+  captions: true
+publishing:
+  mode: approval_required
+  default_visibility: private

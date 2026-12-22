@@ -1,0 +1,32 @@
+# Virtual environments
+.venv/
+venv/
+ENV/
+
+# Python artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# Testing & caches
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+# Local environment secrets
+.env
+
+# Node dependencies for Three.js scene runner
+node_modules/
+
+# Runtime state and generated user projects
+state/*
+!state/.gitkeep
+projects/*
+!projects/.gitkeep

@@ -1,0 +1,82 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      background: __BG_CSS__;
+      font-family: "Inter", sans-serif;
+    }
+    #__SID__-stage {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+    }
+    #__SID__-media-wrap {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+    }
+    #__SID__-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    #__SID__-scrim {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(10, 14, 24, 0.38) 0%, rgba(10, 14, 24, 0.08) 45%, rgba(10, 14, 24, 0.72) 100%);
+      pointer-events: none;
+    }
+    #__SID__-caption {
+      position: absolute;
+      left: 10%;
+      right: 10%;
+      bottom: 14%;
+      padding: __CAP_PAD_Y__px __CAP_PAD_X__px;
+      border-radius: __CAP_RADIUS__px;
+      background: rgba(10, 14, 24, 0.82);
+      border: 2px solid __ACCENT_COLOR__;
+      color: #f8fafc;
+      font-size: __CAP_SIZE__px;
+      font-weight: 700;
+      text-align: center;
+      __CAPTION_DISPLAY__
+    }
+  </style>
+  <div
+    id="root"
+    data-composition-id="__SCENE_ID__"
+    data-width="__WIDTH__"
+    data-height="__HEIGHT__"
+  >
+    <div id="__SID__-clip" class="clip" data-start="0" data-duration="__DURATION__" data-track-index="0" style="position:absolute;inset:0;">
+      <div id="__SID__-stage">
+        <div id="__SID__-media-wrap">
+          <img id="__SID__-img" src="__IMAGE_SRC__" alt="__TITLE__" />
+        </div>
+        <div id="__SID__-scrim"></div>
+        <div id="__SID__-caption">__CAPTION_TEXT__</div>
+      </div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    __TRANSITION_IN_JS__
+    tl.fromTo(
+      "#__SID__-img",
+      __KEN_BURNS_FROM__,
+      __KEN_BURNS_TO__,
+      0
+    );
+    tl.fromTo(
+      "#__SID__-caption",
+      { opacity: 0, y: 16 },
+      { opacity: 1, y: 0, duration: 0.3, ease: "power2.out" },
+      0.1
+    );
+    __TRANSITION_OUT_JS__
+    window.__timelines["__SCENE_ID__"] = tl;
+  </script>
+</template>

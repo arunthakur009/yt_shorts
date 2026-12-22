@@ -1,0 +1,18 @@
+template_name: educational
+description: Fast-paced explainer Short using crisp motion diagrams and captions.
+video:
+  width: 1080
+  height: 1920
+  fps: 30
+  aspect_ratio: "9:16"
+  target_duration: 40
+  minimum_duration: 30
+  maximum_duration: 60
+creative:
+  visual_style: educational
+  visual_backend: code_driven
+  narration: true
+  captions: true
+publishing:
+  mode: approval_required
+  default_visibility: private

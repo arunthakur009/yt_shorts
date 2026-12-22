@@ -1,0 +1,97 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      background: __BG_CSS__;
+      font-family: "Inter", sans-serif;
+    }
+    #__SID__-stage {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: __PAD_Y__px __PAD_X__px;
+      text-align: center;
+    }
+    #__SID__-eyebrow {
+      font-family: "Space Mono", monospace;
+      font-size: __EYEBROW_SIZE__px;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: __ACCENT_COLOR__;
+      margin-bottom: __GAP_SM__px;
+    }
+    #__SID__-rule {
+      width: __RULE_W__px;
+      height: __RULE_H__px;
+      background: __ACCENT_COLOR__;
+      border-radius: 999px;
+      margin-bottom: __GAP_MD__px;
+    }
+    #__SID__-title {
+      font-family: "Montserrat", sans-serif;
+      font-size: __TITLE_SIZE__px;
+      font-weight: 800;
+      line-height: 1.12;
+      color: #f8fafc;
+      max-width: 88%;
+    }
+    #__SID__-subtitle {
+      font-size: __SUB_SIZE__px;
+      font-weight: 500;
+      line-height: 1.35;
+      color: #cbd5e1;
+      margin-top: __GAP_MD__px;
+      max-width: 82%;
+    }
+  </style>
+  <div
+    id="root"
+    data-composition-id="__SCENE_ID__"
+    data-width="__WIDTH__"
+    data-height="__HEIGHT__"
+  >
+    <div id="__SID__-clip" class="clip" data-start="0" data-duration="__DURATION__" data-track-index="0" style="position:absolute;inset:0;">
+      <div id="__SID__-stage">
+        <div id="__SID__-eyebrow">__EYEBROW__</div>
+        <div id="__SID__-rule"></div>
+        <h1 id="__SID__-title">__TITLE__</h1>
+        <p id="__SID__-subtitle">__SUBTITLE__</p>
+      </div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    __TRANSITION_IN_JS__
+    tl.fromTo(
+      "#__SID__-eyebrow",
+      { opacity: 0, y: -18 },
+      { opacity: 1, y: 0, duration: __REVEAL_DUR__, ease: "power3.out" },
+      0.0
+    );
+    tl.fromTo(
+      "#__SID__-rule",
+      { scaleX: 0, opacity: 0 },
+      { scaleX: 1, opacity: 1, duration: __REVEAL_DUR__, ease: "power2.out" },
+      0.06
+    );
+    tl.fromTo(
+      "#__SID__-title",
+      { opacity: 0, y: 26, scale: 0.94 },
+      { opacity: 1, y: 0, scale: 1.0, duration: __TITLE_DUR__, ease: "power3.out" },
+      0.12
+    );
+    tl.fromTo(
+      "#__SID__-subtitle",
+      { opacity: 0, y: 18 },
+      { opacity: 1, y: 0, duration: __REVEAL_DUR__, ease: "power2.out" },
+      0.28
+    );
+    __TRANSITION_OUT_JS__
+    window.__timelines["__SCENE_ID__"] = tl;
+  </script>
+</template>
