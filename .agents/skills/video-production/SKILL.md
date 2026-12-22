@@ -22,9 +22,9 @@ Projects move strictly through these lifecycle stages:
 
 Do not invent files outside the project schema or skip stages. Always use the implemented CLI and Python engine (`studio.project.ProjectEngine`, `studio.lifecycle.LifecycleManager`, `studio.publishing.PublishingPolicy`):
 
-1. Verify environment readiness with `studio doctor`.
-2. Initialize a project with `studio create "<prompt>"` or `studio create --prompt-file <path>`.
-3. Inspect state before acting with `studio show <project-id>` and `studio status <project-id>`.
+1. Verify environment readiness with `studio doctor [--json]`.
+2. Initialize a project with `studio create "<prompt>" --json` (agent-assisted mode via `creative-intelligence` skill) or run standalone unattended planning with `studio create-from-prompt "<prompt>"` (requires optional `OPENROUTER_API_KEY`).
+3. Inspect state before acting with `studio show <project-id> --json`, `studio status <project-id> --json`, and `studio inspect-creative <project-id> --json`.
 4. Store stage outputs in the project's canonical directories (`research/`, `script/`, `storyboard/`, `assets/`, `production/`, `renders/`, `quality/`, `publishing/`).
 5. Advance lifecycle stages only via `LifecycleManager.transition()`, which verifies completion evidence on disk before updating `project.yaml`, `project_manifest.json`, and SQLite.
 6. Never mark `review -> approved` or upload a video without SHA-256-verified human approval records created through `ApprovalManager.approve_artifact()`.

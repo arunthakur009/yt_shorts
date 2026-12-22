@@ -5,6 +5,113 @@
 - **Stage 1**: Agent-independent project foundation (`studio` CLI, strict Pydantic schemas, SQLite registry, lifecycle state machine, SHA-256-bound approvals).
 - **Stage 2 / 2.1**: Deterministic video rendering (`code_driven` Pillow + Three.js + FFmpeg, plus optional `hyperframes@0.10.63` HTML/CSS/GSAP/Three.js backend) and FFprobe QA.
 - **Stage 3**: Modular **Audio & Narration Engine** (Edge TTS primary provider, optional local CPU Kokoro ONNX provider, segment-level SHA-256 caching, SRT/WebVTT/JSON subtitles, project-local music/SFX library, FFmpeg audio mixing + ducking + loudnorm, `AudioQualityAuditor`, and `-c:v copy` audiovisual muxing).
+- **Stage 4 / 4.1**: **Coding-Agent-First Creative Intelligence Engine** supporting both **agent-assisted production** (`studio create` + `studio creative research/budget/commit` + `--json` outputs, requiring zero LLM API keys) and optional **standalone LLM production** (`studio create-from-prompt` with optional OpenRouter + Tavily/Brave search), complete with evidence verification, voice-timed budgets, Stage-2 storyboard validation, `ProductionPlanner`, artifact versioning, and selective dependency invalidation.
+
+---
+
+## Creative Intelligence Engine (Stage 4 / 4.1)
+
+Beyond the Unknown Studio separates three distinct roles:
+1. **Development Agent**: Builds, tests, and maintains the codebase.
+2. **Creative Production Operator (Coding-Agent-First)**: Drives the deterministic studio CLI (`--json` mode) to research topics, respect voice timing budgets, author validated `CreativeBriefSpec` / `ResearchReport` / `ScriptPlan` / `CreativeStoryboardPlan` JSON files, commit via `studio creative commit`, and stop at `storyboard` for human review—without needing `OPENROUTER_API_KEY`.
+3. **Independent Standalone Runtime**: Runs without any coding agent installed—via manual CLI workflows or optional OpenRouter execution (`studio create-from-prompt`).
+
+```text
+User Prompt
+    │
+    ├──[Agent-Assisted (Default, Zero LLM API Key)]──▶ studio create --json
+    │       ──▶ studio creative research (Tavily/Brave)
+    │       ──▶ studio creative budget (WordBudget)
+    │       ──▶ Agent authors brief/research/script/storyboard JSON
+    │       ──▶ studio creative commit (verify, validate TimelineCalculator, ProductionPlanner)
+    │
+    └──[Standalone LLM Mode (Optional OpenRouter)]───▶ studio create-from-prompt
+    │
+    ▼
+Human Review Gate (Paused at lifecycle stage: storyboard)
+```
+
+### Configuration (Optional External Providers)
+
+- **No LLM API key is required** when operating via a coding agent or authoring project artifacts manually.
+- Optional environment variables for external search or unattended LLM generation (never saved in project files or logs):
+
+```bash
+export OPENROUTER_API_KEY="sk-or-..."   # Optional: only for standalone 'studio create-from-prompt'
+export TAVILY_API_KEY="tvly-..."        # Optional web search provider (or BRAVE_API_KEY)
+```
+
+Pass `--no-research` when running standalone without search credentials. Check readiness anytime via `studio doctor` (or `studio doctor --json`).
+
+### Agent-Assisted CLI Workflow (Zero LLM API Key)
+
+```bash
+# 1. Initialize project cleanly
+studio create "Create a mysterious documentary Short about unexplained signals from space." --json
+
+# 2. Optional evidence gathering via configured web search provider
+studio creative research <project-id> --query "fast radio bursts unexplained space signals" --json
+
+# 3. Compute exact spoken-word timing budget for the chosen voice & duration
+studio creative budget <project-id> --duration 30 --voice en-US-AndrewNeural --json
+
+# 4. Deterministically verify research citations, script timings, Stage 2 storyboard & ProductionPlan
+studio creative commit <project-id> \
+  --brief-file brief.json --script-file script.json --storyboard-file storyboard.json \
+  [--research-file research.json] --operator coding_agent --json
+
+# 5. Inspect, revise selectively, & coordinate minimal dependency-aware regeneration
+studio inspect-creative <project-id> --json
+studio revise <project-id> --artifact brief --renderer code_driven --json
+studio creative plan <project-id> --json
+studio creative contract <project-id> production_plan --json
+studio creative regenerate <project-id> --auto-plan --json
+studio creative regenerate <project-id> --check-only --json
+studio validate <project-id> --json
+```
+
+`studio creative regenerate` uses deterministic exit codes: `0` (coherent/committed), `1` (missing metadata/internal error), `2` (validation failure), `3` (missing required drafts or pending stale work in `--check-only`), `4` (stale dependency conflict), `5` (project not found).
+
+### Standalone CLI Workflow (Optional OpenRouter Mode)
+
+```bash
+studio create-from-prompt "Create a mysterious documentary Short about unexplained signals from space." \
+  --duration 45 --style documentary --renderer hyperframes [--no-research] [--json]
+```
+
+- All Stage 4 JSON files and prior versions live under `projects/<id>/creative/` (`creative/history/` archives superseded revisions).
+- Editing `brief.renderer_preference` invalidates only `production_plan`; editing `visual_direction` invalidates `storyboard` + `production_plan` without regenerating research or script.
+- Skill portability note: `.agents/skills/<name>/SKILL.md` uses standard YAML-frontmatter Markdown verified with Antigravity discovery and readable directly by other shell-capable coding agents; no proprietary agent SDK is required by the Python package.
+- Current Stage 4.2/4.3 boundaries: AI image/music/video asset generation and YouTube publishing belong to later stages.
+
+---
+
+## Reference Video Intelligence & Style Extraction (Stage 4.3)
+
+Reusable reference videos live in `references/` (`manifest.json`, `videos/`, `metadata/`, `extracted_frames/`, `transcripts/`, `analyses/`):
+
+```bash
+# 1. Register local reference clip(s) or URL metadata (never downloads remote URLs automatically)
+studio reference add /path/to/reference.mp4 --title "Cosmic Telemetry Pacing" --json
+
+# 2. Sample frames, build PNG contact sheet, detect scene cuts, & run FFprobe/Pillow analysis
+studio reference analyze <reference-id> --max-frames 6 --json
+
+# 3. Inspect JSON & Markdown reports cleanly
+studio reference report <reference-id> --json
+
+# 4. Attach to project & build a conflict-resolved ReferenceStyleProfile
+studio reference attach <project-id> <reference-id> --json
+studio reference profile <project-id> --json
+
+# 5. Regenerate ONLY affected creative artifacts (research stays fresh!)
+studio creative plan <project-id> --json
+studio creative contract <project-id> storyboard --json
+studio creative regenerate <project-id> --draft storyboard=sb.json --auto-plan --json
+```
+
+- Every characteristic explicitly separates **observations** (`measured_metadata`, `sampled_frames`, `scene_cut_detection`) from **interpretations** and maps techniques to existing studio capabilities (`title_card`, `text_scene`, `image_scene`, `procedural_scene`, `diagram_scene`, `three_scene`, `hyperframes`, `audio_engine`).
+- Reference source SHA-256 and analyzer/schema versions participate in dependency tracking: re-analyzing or changing an attached reference marks downstream `storyboard` and `production_plan` stale without invalidating `research`.
 
 ---
 
@@ -182,7 +289,8 @@ draft ──▶ research ──▶ script ──▶ storyboard ──▶ assets 
 - **Narration longer than video**: Shorten narration text/pauses or extend scene durations in `storyboard/storyboard.json`.
 - **Known limitations**:
   - `edge-tts` relies on an unofficial online endpoint; use `kokoro` for offline deterministic synthesis.
-  - Subtitle files are generated as independent `.srt`/`.vtt`/`.json` artifacts; automatic video burn-in and automated LLM scripting/YouTube upload belong to later stages.
+  - Subtitle files are generated as independent `.srt`/`.vtt`/`.json` artifacts; automatic video burn-in and AI image/music generation or YouTube uploads belong to later stages.
+  - Standalone unattended `studio create-from-prompt` requires `OPENROUTER_API_KEY` (and `TAVILY_API_KEY` or `BRAVE_API_KEY` unless `--no-research` is set); coding-agent mode (`studio create` + `studio creative ...`) requires **no LLM API key**, and all creative tests run deterministically offline.
 
 ---
 

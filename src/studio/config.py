@@ -69,6 +69,7 @@ class StudioPaths:
     state_dir: Path
     db_path: Path
     templates_dir: Path
+    references_dir: Path
 
     @classmethod
     def resolve(
@@ -79,6 +80,7 @@ class StudioPaths:
         state_dir: Path | None = None,
         db_path: Path | None = None,
         templates_dir: Path | None = None,
+        references_dir: Path | None = None,
     ) -> "StudioPaths":
         """Resolve paths from explicit arguments, environment variables, or defaults."""
         resolved_base = (
@@ -90,6 +92,7 @@ class StudioPaths:
         env_state = os.environ.get("STUDIO_STATE_DIR")
         env_db = os.environ.get("STUDIO_DB_PATH")
         env_templates = os.environ.get("STUDIO_TEMPLATES_DIR")
+        env_references = os.environ.get("STUDIO_REFERENCES_DIR")
 
         resolved_projects = (
             projects_dir.expanduser().resolve()
@@ -127,12 +130,22 @@ class StudioPaths:
                 else resolved_base / "templates"
             )
         )
+        resolved_references = (
+            references_dir.expanduser().resolve()
+            if references_dir is not None
+            else (
+                Path(env_references).expanduser().resolve()
+                if env_references
+                else resolved_base / "references"
+            )
+        )
         return cls(
             base_dir=resolved_base,
             projects_dir=resolved_projects,
             state_dir=resolved_state,
             db_path=resolved_db,
             templates_dir=resolved_templates,
+            references_dir=resolved_references,
         )
 
     def ensure_runtime_dirs(self) -> None:

@@ -30,3 +30,5 @@ state/*
 !state/.gitkeep
 projects/*
 !projects/.gitkeep
+references/*
+!references/README.md

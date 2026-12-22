@@ -61,9 +61,9 @@ class VideoConfig(StrictModel):
     height: int = Field(default=DEFAULT_HEIGHT, ge=640, le=3840)
     fps: int = Field(default=DEFAULT_FPS, ge=24, le=60)
     aspect_ratio: Literal["9:16"] = DEFAULT_ASPECT_RATIO
-    target_duration: int = Field(default=DEFAULT_TARGET_DURATION, ge=15, le=60)
-    minimum_duration: int = Field(default=DEFAULT_MIN_DURATION, ge=15, le=60)
-    maximum_duration: int = Field(default=DEFAULT_MAX_DURATION, ge=15, le=60)
+    target_duration: int = Field(default=DEFAULT_TARGET_DURATION, ge=10, le=60)
+    minimum_duration: int = Field(default=DEFAULT_MIN_DURATION, ge=10, le=60)
+    maximum_duration: int = Field(default=DEFAULT_MAX_DURATION, ge=10, le=60)
 
     @model_validator(mode="after")
     def validate_shorts_geometry_and_durations(self) -> "VideoConfig":

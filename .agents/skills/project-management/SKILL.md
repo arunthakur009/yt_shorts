@@ -9,10 +9,11 @@ Use this skill to manage project state reliably through the `studio` CLI and Pyt
 
 ## Standard Operations
 
-- **Initialize**: `studio create "<prompt>"` or `studio create --prompt-file <file> [--template cinematic|documentary|educational]`
-- **List & Inspect**: `studio list`, `studio show <project-id>`, `studio status <project-id>`
-- **Validate**: `studio validate <project-id>` (exits non-zero on missing files, schema errors, asset checksum drift, approval invalidation, or SQLite mismatch)
-- **Environment check**: `studio doctor`
+- **Initialize**: `studio create "<prompt>" [--json]` or `studio create --prompt-file <file> [--template cinematic|documentary|educational]`
+- **Creative Agent Operations**: See `.agents/skills/creative-intelligence/SKILL.md` (`studio creative ...`, `studio inspect-creative --json`, `studio revise --json`)
+- **List & Inspect**: `studio list [--json]`, `studio show <project-id> [--json]`, `studio status <project-id> [--json]`
+- **Validate**: `studio validate <project-id> [--json]` (exits non-zero on missing files, schema errors, asset checksum drift, approval invalidation, or SQLite mismatch)
+- **Environment check**: `studio doctor [--json]`
 
 ## Lifecycle & Recovery Rules
 

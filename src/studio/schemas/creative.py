@@ -21,7 +21,7 @@ class CreativeBrief(StrictModel):
     tone: str = Field(default="Suspenseful and clear", min_length=1)
     visual_style: VisualStyle = VisualStyle.CINEMATIC
     visual_backend: VisualBackend = VisualBackend.CODE_DRIVEN
-    target_duration_seconds: int = Field(default=45, ge=30, le=60)
+    target_duration_seconds: int = Field(default=45, ge=10, le=60)
     key_facts: list[str] = Field(default_factory=list)
     visual_motifs: list[str] = Field(default_factory=list)
     call_to_action: str | None = None

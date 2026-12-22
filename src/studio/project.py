@@ -9,7 +9,7 @@ import unicodedata
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import yaml
 
@@ -25,6 +25,7 @@ from studio.audio import (
     AudioQualityReport,
     NarrationGenerationOutcome,
     SubtitleMode,
+    TTSProviderType,
 )
 from studio.config import (
     APPROVAL_LEDGER_FILENAME,
@@ -38,6 +39,36 @@ from studio.config import (
     SCHEMA_VERSION,
     StudioPaths,
 )
+from studio.intelligence import (
+    BRIEF_JSON_REL,
+    GENERATION_META_REL,
+    REFERENCE_PROFILE_JSON_REL,
+    ArtifactAuthoringContract,
+    ArtifactName,
+    CreativeBriefSpec,
+    CreativeInspectionBundle,
+    CreativeIntelligenceEngine,
+    CreativePipelineResult,
+    CreativeStoryboardPlan,
+    GenerationMetadata,
+    IntelligenceLLMProvider,
+    LLMConfig,
+    LLMProviderError,
+    OpenRouterProvider,
+    RegenerationCoordinator,
+    RegenerationOutcome,
+    RegenerationPlan,
+    ResearchProviderError,
+    ResearchReport,
+    ResearchSearchProvider,
+    ResearchSource,
+    ScriptDurationExceededError,
+    ScriptPlan,
+    StoryboardPlanningError,
+    ValidationFailureError,
+    WordBudget,
+    resolve_search_provider,
+)
 from studio.lifecycle import LifecycleManager
 from studio.publishing.approvals import ApprovalManager, compute_sha256
 from studio.quality import (
@@ -47,6 +78,13 @@ from studio.quality import (
     VideoProbeInfo,
     VideoQualityAuditor,
     probe_video,
+)
+from studio.references import (
+    ReferenceAnalysisReport,
+    ReferenceEntry,
+    ReferenceInspectionError,
+    ReferenceLibrary,
+    ReferenceStyleProfile,
 )
 from studio.registry import ProjectRecord, ProjectRegistry
 from studio.rendering import (
@@ -214,6 +252,7 @@ class ProjectEngine:
             approval_manager=self.approval_manager,
         )
         self.audio_engine = AudioEngine()
+        self.reference_library = ReferenceLibrary(references_dir=self.paths.references_dir)
 
     def _generate_unique_project_id(self, title: str) -> str:
         base_slug = slugify_for_id(title)
@@ -269,6 +308,8 @@ class ProjectEngine:
         video_data = dict(template_data.get("video", {}))
         if target_duration is not None:
             video_data["target_duration"] = target_duration
+            if int(video_data.get("minimum_duration", 30)) > target_duration:
+                video_data["minimum_duration"] = target_duration
 
         creative_data = dict(template_data.get("creative", {}))
         creative_data["original_prompt"] = prompt
@@ -1126,3 +1167,505 @@ class ProjectEngine:
             else None
         )
         return manifest, qa_report
+
+    def create_from_prompt(
+        self,
+        prompt: str,
+        *,
+        duration_seconds: int | None = None,
+        language: str | None = None,
+        visual_style: VisualStyle | None = None,
+        renderer: Literal["code_driven", "hyperframes"] | None = None,
+        research_enabled: bool | None = None,
+        llm_provider: IntelligenceLLMProvider | None = None,
+        search_provider: ResearchSearchProvider | None = None,
+        search_provider_name: str | None = None,
+        model: str | None = None,
+        tts_provider: TTSProviderType = TTSProviderType.EDGE_TTS,
+        tts_voice: str = "en-US-AndrewNeural",
+        tts_speed: float = 1.05,
+        template: str | None = "cinematic",
+    ) -> CreativePipelineResult:
+        """Create a project and run Stage 4 intelligence from a single prompt, stopping for review."""
+        if not prompt or not prompt.strip():
+            raise ProjectEngineError("Prompt cannot be empty.")
+
+        resolved_llm: IntelligenceLLMProvider
+        if llm_provider is not None:
+            resolved_llm = llm_provider
+        else:
+            cfg = LLMConfig(model=model) if model else LLMConfig()
+            resolved_llm = OpenRouterProvider(cfg)
+            ok, msg = resolved_llm.health_check()
+            if not ok:
+                raise ProjectEngineError(
+                    f"{msg} (OpenRouter is optional: use 'studio create' + 'studio creative ...' "
+                    "when operating via a coding agent without LLM API credentials.)"
+                )
+
+        resolved_search: ResearchSearchProvider | None = search_provider
+        if resolved_search is None and research_enabled is not False:
+            try:
+                resolved_search = resolve_search_provider(search_provider_name)
+            except ResearchProviderError as exc:
+                raise ProjectEngineError(str(exc)) from exc
+
+        record, _, _ = self.create_project(
+            prompt=prompt,
+            template=template,
+            visual_style=visual_style,
+            target_duration=duration_seconds,
+            renderer=renderer,
+        )
+
+        intel_engine = CreativeIntelligenceEngine(
+            llm_provider=resolved_llm,
+            search_provider=resolved_search,
+            lifecycle_manager=self.lifecycle,
+        )
+        try:
+            return intel_engine.run_from_prompt(
+                project_dir=record.project_dir,
+                project_id=record.id,
+                prompt=prompt,
+                duration_seconds=duration_seconds,
+                language=language,
+                style=visual_style,
+                renderer_preference=renderer,
+                research_enabled=research_enabled,
+                tts_provider=tts_provider,
+                tts_voice=tts_voice,
+                tts_speed=tts_speed,
+                advance_lifecycle=True,
+            )
+        except (
+            LLMProviderError,
+            ResearchProviderError,
+            ScriptDurationExceededError,
+            StoryboardPlanningError,
+            ValueError,
+        ) as exc:
+            try:
+                self.lifecycle.fail_stage(
+                    project_id=record.id,
+                    error_message=f"Creative intelligence pipeline failed: {exc}",
+                )
+            except Exception:
+                pass
+            raise ProjectEngineError(f"Creative generation failed for '{record.id}': {exc}") from exc
+
+    def inspect_creative(self, project_id: str) -> CreativeInspectionBundle:
+        """Load Stage 4 creative artifacts and refresh dependency staleness state."""
+        record = self.registry.get_project(project_id)
+        intel = CreativeIntelligenceEngine()
+        try:
+            return intel.inspect_bundle(project_dir=record.project_dir, project_id=project_id)
+        except FileNotFoundError as exc:
+            raise ProjectEngineError(str(exc)) from exc
+
+    def check_creative_dependencies(self, project_id: str) -> GenerationMetadata:
+        """Check on-disk checksums of creative artifacts and update staleness flags."""
+        record = self.registry.get_project(project_id)
+        intel = CreativeIntelligenceEngine()
+        try:
+            return intel.check_dependencies(project_dir=record.project_dir, project_id=project_id)
+        except FileNotFoundError as exc:
+            raise ProjectEngineError(str(exc)) from exc
+
+    def revise_creative(
+        self,
+        project_id: str,
+        *,
+        artifact: Literal["brief", "research", "script", "storyboard", "production_plan"],
+        updates: dict[str, Any] | None = None,
+        new_payload: Any | None = None,
+    ) -> GenerationMetadata:
+        """Revise a Stage 4 creative artifact, archive old version, & invalidate dependents."""
+        record = self.registry.get_project(project_id)
+        intel = CreativeIntelligenceEngine()
+        try:
+            meta = intel.revise_artifact(
+                project_dir=record.project_dir,
+                project_id=project_id,
+                artifact=artifact,
+                updates=updates,
+                new_payload=new_payload,
+            )
+            self.registry.sync_project_from_disk(record.project_dir)
+            return meta
+        except (FileNotFoundError, ValueError) as exc:
+            raise ProjectEngineError(f"Creative revision failed: {exc}") from exc
+
+    def gather_creative_research(
+        self,
+        project_id: str,
+        *,
+        queries: list[str],
+        search_provider: ResearchSearchProvider | None = None,
+        search_provider_name: str | None = None,
+        max_results_per_query: int = 4,
+    ) -> list[ResearchSource]:
+        """Execute web search and store deduplicated sources cleanly without an LLM."""
+        record = self.registry.get_project(project_id)
+        try:
+            resolved = search_provider or resolve_search_provider(search_provider_name)
+            intel = CreativeIntelligenceEngine(search_provider=resolved)
+            return intel.gather_research_sources(
+                project_dir=record.project_dir,
+                project_id=project_id,
+                queries=queries,
+                max_results_per_query=max_results_per_query,
+            )
+        except ResearchProviderError as exc:
+            raise ProjectEngineError(str(exc)) from exc
+
+    def compute_creative_budget(
+        self,
+        project_id: str,
+        *,
+        duration_seconds: float | None = None,
+        voice: str = "en-US-AndrewNeural",
+        speed: float = 1.05,
+        segment_count: int = 4,
+        avg_pause_ms: int = 250,
+    ) -> WordBudget:
+        """Compute deterministic voice-aware spoken-word budget for a project."""
+        record = self.registry.get_project(project_id)
+        cfg = self.show_project(project_id).config
+        target = float(duration_seconds) if duration_seconds is not None else float(cfg.video.target_duration)
+        language = "en-US"
+        brief_path = record.project_dir / "creative" / "brief.json"
+        if brief_path.is_file():
+            try:
+                brief = CreativeBriefSpec.model_validate(json.loads(brief_path.read_text(encoding="utf-8")))
+                language = brief.language
+            except Exception:
+                pass
+        return CreativeIntelligenceEngine.compute_word_budget(
+            target_duration_seconds=target,
+            voice=voice,
+            language=language,
+            speed=speed,
+            segment_count=segment_count,
+            avg_pause_ms=avg_pause_ms,
+        )
+
+    def commit_creative_package(
+        self,
+        project_id: str,
+        *,
+        brief_file: Path,
+        script_file: Path,
+        storyboard_file: Path,
+        research_file: Path | None = None,
+        operator: str = "coding_agent",
+        operator_model: str = "agent",
+    ) -> CreativePipelineResult:
+        """Validate & commit agent-authored creative artifacts, stopping at storyboard for review."""
+        record = self.registry.get_project(project_id)
+
+        def _load_json(path: Path, label: str) -> Any:
+            resolved = path.expanduser().resolve()
+            if not resolved.is_file():
+                raise ProjectEngineError(f"{label} file not found: {path}")
+            try:
+                return json.loads(resolved.read_text(encoding="utf-8"))
+            except json.JSONDecodeError as exc:
+                raise ProjectEngineError(f"Invalid JSON in {label} file '{path}': {exc}") from exc
+
+        try:
+            brief = CreativeBriefSpec.model_validate(_load_json(brief_file, "brief"))
+            script = ScriptPlan.model_validate(_load_json(script_file, "script"))
+            storyboard = CreativeStoryboardPlan.model_validate(
+                _load_json(storyboard_file, "storyboard")
+            )
+            research = (
+                ResearchReport.model_validate(_load_json(research_file, "research"))
+                if research_file is not None
+                else None
+            )
+            intel = CreativeIntelligenceEngine(lifecycle_manager=self.lifecycle)
+            return intel.commit_creative_package(
+                project_dir=record.project_dir,
+                project_id=project_id,
+                brief=brief,
+                script=script,
+                storyboard=storyboard,
+                research=research,
+                operator_provider=operator,
+                operator_model=operator_model,
+                advance_lifecycle=True,
+            )
+        except (
+            ResearchProviderError,
+            ScriptDurationExceededError,
+            StoryboardPlanningError,
+            ValueError,
+        ) as exc:
+            raise ProjectEngineError(f"Creative package commit failed for '{project_id}': {exc}") from exc
+
+    def plan_creative_regeneration(self, project_id: str) -> RegenerationPlan:
+        """Analyze dependency hashes and return the minimal deterministic regeneration plan."""
+        record = self.registry.get_project(project_id)
+        coordinator = RegenerationCoordinator(
+            lifecycle_manager=self.lifecycle,
+            references_dir=self.paths.references_dir,
+        )
+        _, plan = coordinator.analyze(project_dir=record.project_dir, project_id=project_id)
+        return plan
+
+    def creative_contract(
+        self,
+        project_id: str,
+        *,
+        artifact: ArtifactName,
+    ) -> ArtifactAuthoringContract:
+        """Build a scoped machine-readable authoring contract for a creative artifact."""
+        record = self.registry.get_project(project_id)
+        coordinator = RegenerationCoordinator(
+            lifecycle_manager=self.lifecycle,
+            references_dir=self.paths.references_dir,
+        )
+        return coordinator.build_contract(
+            project_dir=record.project_dir,
+            project_id=project_id,
+            artifact=artifact,
+        )
+
+    def regenerate_creative(
+        self,
+        project_id: str,
+        *,
+        drafts: dict[ArtifactName, dict[str, Any]] | None = None,
+        draft_files: dict[ArtifactName, Path] | None = None,
+        expected_hashes: dict[str, str] | None = None,
+        auto_plan: bool = False,
+        check_only: bool = False,
+        operator: str = "coding_agent",
+        operator_model: str = "agent",
+    ) -> RegenerationOutcome:
+        """Validate, atomically commit, and recalculate minimal creative regenerations."""
+        record = self.registry.get_project(project_id)
+        merged_drafts: dict[ArtifactName, dict[str, Any]] = dict(drafts or {})
+        for art, path in (draft_files or {}).items():
+            resolved = path.expanduser().resolve()
+            if not resolved.is_file():
+                raise ValidationFailureError(f"Draft file for '{art}' not found: {path}")
+            try:
+                merged_drafts[art] = json.loads(resolved.read_text(encoding="utf-8"))
+            except json.JSONDecodeError as exc:
+                raise ValidationFailureError(f"Invalid JSON in '{art}' draft '{path}': {exc}") from exc
+
+        coordinator = RegenerationCoordinator(
+            lifecycle_manager=self.lifecycle,
+            references_dir=self.paths.references_dir,
+        )
+        return coordinator.regenerate(
+            project_dir=record.project_dir,
+            project_id=project_id,
+            drafts=merged_drafts,
+            expected_hashes=expected_hashes,
+            auto_plan=auto_plan,
+            check_only=check_only,
+            operator_provider=operator,
+            operator_model=operator_model,
+        )
+
+    def add_reference(
+        self,
+        source: str,
+        *,
+        title: str | None = None,
+        notes: str = "",
+        rights: str = "",
+    ) -> ReferenceEntry:
+        """Add a local video or URL to the workspace reference library."""
+        try:
+            return self.reference_library.add_reference(
+                source=source,
+                title=title,
+                user_notes=notes,
+                rights_notes=rights,
+            )
+        except ReferenceInspectionError as exc:
+            raise ProjectEngineError(str(exc)) from exc
+
+    def list_references(self) -> list[ReferenceEntry]:
+        """List all references stored in references/manifest.json."""
+        return self.reference_library.list_references()
+
+    def inspect_reference(self, reference_id: str) -> ReferenceEntry:
+        """Inspect one reference entry and check for SHA-256 or analyzer staleness."""
+        return self.reference_library.inspect_reference(reference_id)
+
+    def analyze_reference(
+        self,
+        reference_id: str,
+        *,
+        max_frames: int = 6,
+        extract_audio: bool = False,
+        transcript_file: Path | None = None,
+        analysis_file: Path | None = None,
+    ) -> tuple[ReferenceEntry, ReferenceAnalysisReport]:
+        """Inspect and analyze a registered reference video deterministically."""
+        agent_payload: dict[str, Any] | None = None
+        if analysis_file is not None:
+            resolved = analysis_file.expanduser().resolve()
+            if not resolved.is_file():
+                raise ProjectEngineError(f"Agent analysis file not found: {analysis_file}")
+            try:
+                agent_payload = json.loads(resolved.read_text(encoding="utf-8"))
+            except json.JSONDecodeError as exc:
+                raise ProjectEngineError(f"Invalid JSON in analysis file '{analysis_file}': {exc}") from exc
+
+        try:
+            return self.reference_library.analyze_reference(
+                reference_id,
+                max_frames=max_frames,
+                extract_audio=extract_audio,
+                transcript_file=transcript_file,
+                agent_analysis_payload=agent_payload,
+            )
+        except (ReferenceInspectionError, ValueError) as exc:
+            raise ProjectEngineError(f"Reference analysis failed: {exc}") from exc
+
+    def report_reference(self, reference_id: str) -> tuple[ReferenceEntry, ReferenceAnalysisReport, str]:
+        """Load JSON + Markdown analysis report for a reference video."""
+        return self.reference_library.load_report(reference_id)
+
+    def attach_reference(self, project_id: str, reference_id: str) -> tuple[ReferenceEntry, ProjectManifest]:
+        """Associate a reference with a project without invalidating research."""
+        record = self.registry.get_project(project_id)
+        entry = self.reference_library.attach_to_project(
+            project_id=project_id,
+            reference_id=reference_id,
+        )
+        manifest_path = record.project_dir / PROJECT_MANIFEST_FILENAME
+        manifest = ProjectManifest.model_validate(json.loads(manifest_path.read_text(encoding="utf-8")))
+
+        brief_path = record.project_dir / BRIEF_JSON_REL
+        if brief_path.is_file():
+            brief = CreativeBriefSpec.model_validate(json.loads(brief_path.read_text(encoding="utf-8")))
+            if reference_id not in brief.reference_ids:
+                updated_ids = [*brief.reference_ids, reference_id]
+                self.revise_creative(
+                    project_id,
+                    artifact="brief",
+                    updates={"reference_ids": updated_ids},
+                )
+        return entry, manifest
+
+    def build_reference_profile(
+        self,
+        project_id: str,
+        *,
+        reference_ids: list[str] | None = None,
+        excluded: list[str] | None = None,
+        preferences: list[str] | None = None,
+        profile_file: Path | None = None,
+        affects_script: bool = False,
+    ) -> ReferenceStyleProfile:
+        """Synthesize a project ReferenceStyleProfile and selectively invalidate downstream artifacts."""
+        record = self.registry.get_project(project_id)
+        details = self.show_project(project_id)
+
+        resolved_refs = list(reference_ids or [])
+        if not resolved_refs:
+            resolved_refs = [
+                r.reference_id
+                for r in self.reference_library.list_references()
+                if project_id in r.associated_projects
+            ]
+        if not resolved_refs and (record.project_dir / BRIEF_JSON_REL).is_file():
+            brief_obj = CreativeBriefSpec.model_validate(
+                json.loads((record.project_dir / BRIEF_JSON_REL).read_text(encoding="utf-8"))
+            )
+            resolved_refs = list(brief_obj.reference_ids)
+        if not resolved_refs:
+            raise ProjectEngineError(
+                f"No references attached to project '{project_id}'. "
+                f"Attach one first with 'studio reference attach {project_id} <reference-id>'."
+            )
+
+        overrides: dict[str, Any] | None = None
+        if profile_file is not None:
+            resolved_pf = profile_file.expanduser().resolve()
+            if not resolved_pf.is_file():
+                raise ProjectEngineError(f"Profile overrides file not found: {profile_file}")
+            try:
+                overrides = json.loads(resolved_pf.read_text(encoding="utf-8"))
+            except json.JSONDecodeError as exc:
+                raise ProjectEngineError(f"Invalid JSON in profile file '{profile_file}': {exc}") from exc
+
+        try:
+            profile = self.reference_library.build_style_profile(
+                project_id=project_id,
+                original_prompt=details.config.creative.original_prompt,
+                reference_ids=resolved_refs,
+                excluded_characteristics=excluded,
+                user_preferences=preferences,
+                overrides=overrides,
+                affects_script=affects_script,
+            )
+        except (ReferenceInspectionError, ValueError) as exc:
+            raise ProjectEngineError(f"Failed to build reference profile: {exc}") from exc
+
+        profile_path = record.project_dir / REFERENCE_PROFILE_JSON_REL
+        profile_path.parent.mkdir(parents=True, exist_ok=True)
+        tmp_path = profile_path.with_suffix(".json.tmp")
+        tmp_path.write_text(profile.model_dump_json(indent=2) + "\n", encoding="utf-8")
+        tmp_path.replace(profile_path)
+
+        # Register reference_profile artifact in project_manifest.json
+        manifest = details.manifest
+        artifacts = dict(manifest.artifacts)
+        artifacts["creative_reference_profile"] = REFERENCE_PROFILE_JSON_REL
+        self._save_project_manifest(
+            record.project_dir,
+            manifest.model_copy(update={"artifacts": artifacts, "updated_at": utc_now()}),
+        )
+
+        # If Stage 4 creative artifacts exist, link brief & selectively invalidate without touching research!
+        brief_path = record.project_dir / BRIEF_JSON_REL
+        if brief_path.is_file():
+            self.revise_creative(
+                project_id,
+                artifact="brief",
+                updates={
+                    "reference_ids": profile.reference_ids,
+                    "reference_style_profile_path": REFERENCE_PROFILE_JSON_REL,
+                },
+            )
+            meta_path = record.project_dir / GENERATION_META_REL
+            if meta_path.is_file():
+                meta = GenerationMetadata.model_validate(
+                    json.loads(meta_path.read_text(encoding="utf-8"))
+                )
+                arts = dict(meta.artifacts)
+                if affects_script and "script" in arts:
+                    arts["script"] = arts["script"].model_copy(
+                        update={
+                            "stale": True,
+                            "stale_reason": "Reference style profile updated with affects_script=true.",
+                        }
+                    )
+                for tgt in ("storyboard", "production_plan"):
+                    if tgt in arts:
+                        arts[tgt] = arts[tgt].model_copy(
+                            update={
+                                "stale": True,
+                                "stale_reason": "Attached reference style profile updated.",
+                            }
+                        )
+                updated_meta = meta.model_copy(
+                    update={
+                        "artifacts": arts,
+                        "updated_at": utc_now(),
+                    }
+                )
+                tmp_m = meta_path.with_suffix(".json.tmp")
+                tmp_m.write_text(updated_meta.model_dump_json(indent=2) + "\n", encoding="utf-8")
+                tmp_m.replace(meta_path)
+
+        self.registry.sync_project_from_disk(record.project_dir)
+        return profile
