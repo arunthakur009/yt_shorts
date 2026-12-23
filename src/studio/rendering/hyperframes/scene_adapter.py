@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from studio.rendering.assets import ResolvedAsset
 from studio.rendering.timeline import PlannedScene
 from studio.schemas import BackgroundSpec, SceneType, TransitionSpec, TransitionType
 
@@ -126,6 +127,83 @@ def _transition_out_js(
     return ""
 
 
+def _build_caption_payload(
+    sid: str,
+    caption_text: str,
+    visual_spec: dict[str, Any],
+    default_accent: str,
+) -> dict[str, str]:
+    """Build synchronized word-highlight caption HTML and timing placeholders."""
+    hi_color = str(visual_spec.get("highlight_color") or default_accent)
+    raw_hi = visual_spec.get("highlights") or visual_spec.get("highlight_words") or []
+    highlights = {str(item).lower().strip(".,!?:;\"'") for item in raw_hi}
+    timings = visual_spec.get("caption_timings") or []
+    if timings and isinstance(timings[0], dict) and "word" in timings[0]:
+        words = [str(item["word"]) for item in timings]
+    else:
+        words = caption_text.split()
+
+    spans: list[str] = []
+    for word in words:
+        tokens = {tok.lower().strip(".,!?:;\"'") for tok in word.split()}
+        is_hi = "1" if tokens & highlights else "0"
+        cls = f"{sid}-cw is-hi" if is_hi == "1" else f"{sid}-cw"
+        spans.append(
+            f'<span class="{cls}" data-hi="{is_hi}">{html.escape(word)}</span>'
+        )
+
+    return {
+        "CAPTION_HTML": " ".join(spans),
+        "CAPTION_TIMINGS_JSON": json.dumps(timings),
+        "HI_COLOR": html.escape(hi_color),
+    }
+
+
+def _build_overlay_payload(
+    scene: Any,
+    w: int,
+    h: int,
+    sid: str,
+) -> dict[str, str]:
+    """Build eyebrow, callout badge, caption, and progress-bar placeholders."""
+    vs = scene.visual_spec
+    eyebrow = str(vs.get("eyebrow") or "").strip()
+    callout = str(vs.get("callout") or "").strip()
+    p_start = vs.get("progress_start")
+    p_end = vs.get("progress_end")
+    has_progress = p_start is not None and p_end is not None
+
+    cap_payload = _build_caption_payload(
+        sid=sid,
+        caption_text=scene.caption_text.strip(),
+        visual_spec=vs,
+        default_accent=scene.background.accent_color,
+    )
+    return {
+        **cap_payload,
+        "EYEBROW": html.escape(eyebrow),
+        "EYEBROW_DISPLAY": "" if eyebrow else "display: none;",
+        "EYEBROW_SIZE": str(max(11, round(w * 0.025))),
+        "CALLOUT": html.escape(callout),
+        "CALLOUT_DISPLAY": "" if callout else "display: none;",
+        "CALLOUT_PAD_X": str(max(14, round(w * 0.032))),
+        "CALLOUT_PAD_Y": str(max(8, round(h * 0.011))),
+        "CALLOUT_SIZE": str(max(13, round(w * 0.030))),
+        "CALLOUT_RADIUS": str(max(8, round(w * 0.020))),
+        "CALLOUT_BORDER": html.escape(
+            str(
+                vs.get("callout_border")
+                or vs.get("callout_accent")
+                or scene.background.accent_color
+            )
+        ),
+        "HAS_PROGRESS": "true" if has_progress else "false",
+        "PROGRESS_DISPLAY": "" if has_progress else "display: none;",
+        "PROGRESS_START": f"{float(p_start):.2f}" if has_progress else "0.00",
+        "PROGRESS_END": f"{float(p_end):.2f}" if has_progress else "0.00",
+    }
+
+
 class HyperFramesSceneAdapter:
     """Adapts Studio SceneSpec / PlannedScene entries into HyperFrames HTML sub-compositions."""
 
@@ -138,6 +216,7 @@ class HyperFramesSceneAdapter:
         planned: PlannedScene,
         staged_asset_map: dict[str, str],
         three_rel_path: str | None = None,
+        resolved_assets: dict[str, ResolvedAsset] | None = None,
     ) -> HyperFramesSceneSpec:
         """Build a HyperFrames HTML template for `planned`."""
         scene = planned.scene
@@ -157,6 +236,7 @@ class HyperFramesSceneAdapter:
             "SCENE_ID": html.escape(scene.scene_id),
             "WIDTH": str(w),
             "HEIGHT": str(h),
+            "START_TIME": f"{planned.start_time_seconds:.4f}",
             "DURATION": f"{dur:.4f}",
             "ACTIVE_DUR": f"{max(0.2, dur - 0.05):.4f}",
             "BG_CSS": bg_css,
@@ -173,6 +253,7 @@ class HyperFramesSceneAdapter:
             "CAP_PAD_X": str(max(12, round(w * 0.028))),
             "CAP_PAD_Y": str(max(8, round(h * 0.011))),
             "CAP_RADIUS": str(max(8, round(w * 0.02))),
+            **_build_overlay_payload(scene, w, h, sid),
         }
 
         if scene.scene_type == SceneType.TITLE_CARD:
@@ -305,6 +386,63 @@ class HyperFramesSceneAdapter:
             )
 
         if scene.scene_type == SceneType.DIAGRAM_SCENE:
+            if str(scene.visual_spec.get("variant") or "") == "custom_svg":
+                svg_key = str(
+                    scene.visual_spec.get("svg_asset")
+                    or scene.visual_spec.get("svg_file")
+                    or ""
+                )
+                if not svg_key and scene.asset_refs:
+                    svg_key = scene.asset_refs[0]
+                resolved_svg = (resolved_assets or {}).get(svg_key)
+                if resolved_svg is None or not resolved_svg.absolute_path.exists():
+                    raise HyperFramesSceneAdapterError(
+                        f"Diagram SVG scene '{scene.scene_id}' missing resolved asset for '{svg_key}'."
+                    )
+                svg_inline = resolved_svg.absolute_path.read_text(encoding="utf-8")
+                svg_inline = re.sub(r"^<\?xml[^>]*\?>\s*", "", svg_inline.strip())
+                has_scanline = bool(scene.visual_spec.get("scanline", False))
+                scanline_color = html.escape(
+                    str(scene.visual_spec.get("scanline_color") or accent)
+                )
+                html_out = _render_template(
+                    self.templates_dir / "scenes" / "diagram_svg_scene.html.tmpl",
+                    {
+                        **common,
+                        "TITLE": html.escape(
+                            str(scene.visual_spec.get("title") or scene.title)
+                        ),
+                        "PAD_TOP": str(round(h * 0.085)),
+                        "PAD_X": str(round(w * 0.07)),
+                        "GAP_SM": str(max(8, round(h * 0.012))),
+                        "GAP_MD": str(max(14, round(h * 0.022))),
+                        "CARD_PAD": str(max(12, round(w * 0.024))),
+                        "CARD_RADIUS": str(max(12, round(w * 0.024))),
+                        "CARD_BORDER": html.escape(
+                            str(
+                                scene.visual_spec.get("card_border")
+                                or f"{accent}73"
+                            )
+                        ),
+                        "HAS_SCANLINE": "true" if has_scanline else "false",
+                        "SCANLINE_DISPLAY": "" if has_scanline else "display: none;",
+                        "SCANLINE_COLOR": scanline_color,
+                        "SCANLINE_TRAVEL": str(round(w * 0.56)),
+                        "SVG_INLINE": svg_inline,
+                        "CAP_WORD_SIZE": str(max(15, round(w * 0.036))),
+                    },
+                )
+                return HyperFramesSceneSpec(
+                    scene_id=scene.scene_id,
+                    dom_id=sid,
+                    order=scene.order,
+                    start_seconds=planned.start_time_seconds,
+                    duration_seconds=dur,
+                    width=w,
+                    height=h,
+                    html_content=html_out,
+                )
+
             raw_nodes: list[Any] = list(
                 scene.visual_spec.get("nodes")
                 or [
@@ -373,6 +511,9 @@ class HyperFramesSceneAdapter:
                 self.templates_dir / "scenes" / "three_scene.html.tmpl",
                 {
                     **common,
+                    "TITLE": html.escape(
+                        str(scene.visual_spec.get("title") or scene.title)
+                    ),
                     "THREE_SRC": html.escape(three_rel_path),
                     "VARIANT": json.dumps(variant),
                     "CAMERA_MOTION": json.dumps(scene.camera_motion.motion_type),

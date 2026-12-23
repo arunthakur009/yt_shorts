@@ -250,3 +250,116 @@ def test_hyperframes_workspace_builder_with_three_and_procedural_passes_lint(
         assert lint.returncode == 0, lint.stdout + lint.stderr
         payload = json.loads(lint.stdout)
         assert payload["errorCount"] == 0
+
+
+def test_hyperframes_custom_svg_diagram_and_synced_overlays_pass_lint(
+    tmp_path: Path,
+) -> None:
+    from studio.rendering.assets import AssetResolver
+    from studio.rendering.hyperframes import (
+        HyperFramesProjectBuilder,
+        detect_hyperframes_runtime,
+        find_chromium_executable,
+    )
+    from studio.rendering.timeline import TimelineCalculator
+
+    proj_dir = tmp_path / "proj"
+    svg_rel = "assets/diagrams/sample.svg"
+    svg_file = proj_dir / svg_rel
+    svg_file.parent.mkdir(parents=True, exist_ok=True)
+    svg_file.write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300">'
+        '<circle class="draw-path" cx="200" cy="150" r="80" fill="none" stroke="#38BDF8"/>'
+        "</svg>\n",
+        encoding="utf-8",
+    )
+
+    sb = Storyboard(
+        project_id="hf-svg-01",
+        fps=24,
+        total_duration=4.0,
+        scenes=[
+            SceneSpec(
+                scene_id="svg1",
+                order=1,
+                scene_type=SceneType.DIAGRAM_SCENE,
+                title="SVG Diagram",
+                start_time=0.0,
+                duration=2.0,
+                caption_text="Synced caption test",
+                asset_refs=[svg_rel],
+                visual_spec={
+                    "variant": "custom_svg",
+                    "svg_asset": svg_rel,
+                    "scanline": True,
+                    "eyebrow": "TELEMETRY",
+                    "callout": "KEY METRIC",
+                    "highlights": ["Synced"],
+                    "caption_timings": [
+                        {"word": "Synced", "start": 0.1, "end": 0.5},
+                        {"word": "caption", "start": 0.55, "end": 0.9},
+                        {"word": "test", "start": 0.95, "end": 1.3},
+                    ],
+                    "progress_start": 0.0,
+                    "progress_end": 50.0,
+                },
+            ),
+            SceneSpec(
+                scene_id="three2",
+                order=2,
+                scene_type=SceneType.THREE_SCENE,
+                title="Three Offset",
+                start_time=2.0,
+                duration=2.0,
+                caption_text="Local offset",
+                visual_spec={
+                    "variant": "orbital",
+                    "caption_timings": [
+                        {"word": "Local", "start": 0.1, "end": 0.6},
+                        {"word": "offset", "start": 0.65, "end": 1.2},
+                    ],
+                    "progress_start": 50.0,
+                    "progress_end": 100.0,
+                },
+            ),
+        ],
+    )
+
+    resolved = AssetResolver.resolve_storyboard_assets(project_dir=proj_dir, storyboard=sb)
+    timeline = TimelineCalculator.build(sb, VideoConfig(), preview=True)
+    ws = HyperFramesProjectBuilder().build(
+        workspace_dir=tmp_path / "ws_svg",
+        storyboard=sb,
+        timeline=timeline,
+        resolved_assets=resolved,
+        hyperframes_version="0.10.63",
+    )
+
+    svg_html = (ws.workspace_dir / "compositions" / "svg1.html").read_text(encoding="utf-8")
+    three_html = (ws.workspace_dir / "compositions" / "three2.html").read_text(encoding="utf-8")
+    assert "TELEMETRY" in svg_html
+    assert "KEY METRIC" in svg_html
+    assert "draw-path" in svg_html
+    assert "const START_TIME = 2.0000;" in three_html
+
+    runtime = detect_hyperframes_runtime()
+    if runtime.available and runtime.executable is not None:
+        import json
+        import os
+
+        env = dict(os.environ)
+        browser = find_chromium_executable()
+        if browser:
+            env["HYPERFRAMES_BROWSER_PATH"] = str(browser)
+        lint = subprocess.run(
+            [str(runtime.executable), "lint", str(ws.workspace_dir), "--json"],
+            shell=False,
+            capture_output=True,
+            text=True,
+            env=env,
+            timeout=60,
+            check=False,
+        )
+        assert lint.returncode == 0, lint.stdout + lint.stderr
+        payload = json.loads(lint.stdout)
+        assert payload["errorCount"] == 0

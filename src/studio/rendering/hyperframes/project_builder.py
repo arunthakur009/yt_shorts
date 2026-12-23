@@ -81,6 +81,7 @@ class HyperFramesProjectBuilder:
                 planned=planned,
                 staged_asset_map=staged.asset_map,
                 three_rel_path=staged.three_rel_path,
+                resolved_assets=resolved_assets,
             )
             adapted.append(spec)
             comp_rel = f"compositions/{spec.dom_id}.html"

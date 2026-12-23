@@ -12,34 +12,108 @@
       height: 100%;
       display: block;
     }
-    #__SID__-title {
+    #__SID__-top-overlay {
       position: absolute;
-      top: 10%;
-      left: 8%;
-      right: 8%;
+      top: 5.6%;
+      left: 7%;
+      right: 7%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      pointer-events: none;
+    }
+    #__SID__-eyebrow {
+      width: 100%;
+      text-align: center;
+      font-family: "Space Mono", monospace;
+      font-size: __EYEBROW_SIZE__px;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      line-height: 1.25;
+      text-transform: uppercase;
+      color: __ACCENT_COLOR__;
+      __EYEBROW_DISPLAY__
+    }
+    #__SID__-title {
+      width: 100%;
+      margin: 0;
       text-align: center;
       font-family: "Montserrat", sans-serif;
       font-size: __TITLE_SIZE__px;
       font-weight: 800;
+      line-height: 1.12;
       color: #f8fafc;
-      text-shadow: 0 2px 12px rgba(0, 0, 0, 0.75);
+      text-shadow: 0 4px 18px rgba(0, 0, 0, 0.85);
+    }
+    #__SID__-bottom-overlay {
+      position: absolute;
+      left: 7%;
+      right: 7%;
+      bottom: 7.2%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
       pointer-events: none;
     }
+    #__SID__-callout {
+      padding: __CALLOUT_PAD_Y__px __CALLOUT_PAD_X__px;
+      border-radius: __CAP_RADIUS__px;
+      background: rgba(14, 20, 38, 0.90);
+      border: 2px solid __CALLOUT_BORDER__;
+      color: #F8FAFC;
+      font-size: __EYEBROW_SIZE__px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      line-height: 1.25;
+      text-align: center;
+      __CALLOUT_DISPLAY__
+    }
     #__SID__-caption {
-      position: absolute;
-      left: 10%;
-      right: 10%;
-      bottom: 13%;
+      width: 100%;
       padding: __CAP_PAD_Y__px __CAP_PAD_X__px;
       border-radius: __CAP_RADIUS__px;
-      background: rgba(10, 14, 24, 0.82);
-      border: 2px solid __ACCENT_COLOR__;
+      background: rgba(8, 12, 24, 0.80);
+      border: 1.5px solid rgba(212, 163, 56, 0.38);
       color: #f8fafc;
       font-size: __CAP_SIZE__px;
       font-weight: 700;
+      line-height: 1.28;
       text-align: center;
-      pointer-events: none;
       __CAPTION_DISPLAY__
+    }
+    .__SID__-cw {
+      display: inline-block;
+      margin: 0 4px;
+      padding: 2px 6px;
+      border-radius: 6px;
+      color: #E2E8F0;
+    }
+    .__SID__-cw.is-hi {
+      color: __HI_COLOR__;
+    }
+    .__SID__-cw.is-active {
+      color: #080C18;
+      background: __HI_COLOR__;
+    }
+    #__SID__-progress-wrap {
+      position: absolute;
+      left: 6%;
+      right: 6%;
+      bottom: 3.4%;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.25);
+      overflow: hidden;
+      pointer-events: none;
+      __PROGRESS_DISPLAY__
+    }
+    #__SID__-progress-fill {
+      height: 100%;
+      width: __PROGRESS_START__%;
+      background: __ACCENT_COLOR__;
+      border-radius: 999px;
     }
   </style>
   <div
@@ -50,8 +124,17 @@
     data-no-timeline="true"
   >
     <canvas id="__SID__-gl"></canvas>
-    <h2 id="__SID__-title">__TITLE__</h2>
-    <div id="__SID__-caption">__CAPTION_TEXT__</div>
+    <div id="__SID__-top-overlay">
+      <div id="__SID__-eyebrow">__EYEBROW__</div>
+      <h2 id="__SID__-title">__TITLE__</h2>
+    </div>
+    <div id="__SID__-bottom-overlay">
+      <div id="__SID__-callout">__CALLOUT__</div>
+      <div id="__SID__-caption">__CAPTION_HTML__</div>
+    </div>
+    <div id="__SID__-progress-wrap">
+      <div id="__SID__-progress-fill"></div>
+    </div>
   </div>
   <script type="module">
     import * as THREE from "./__THREE_SRC__";
@@ -67,68 +150,276 @@
     renderer.setClearColor("__PRIMARY_COLOR__", 1);
 
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(48, __WIDTH__ / __HEIGHT__, 0.1, 50);
-    camera.position.set(0, 0.25, 5.2);
+    const camera = new THREE.PerspectiveCamera(46, __WIDTH__ / __HEIGHT__, 0.1, 60);
+    camera.position.set(0, 0.2, 5.4);
 
-    scene.add(new THREE.AmbientLight(0xffffff, 0.7));
-    const keyLight = new THREE.DirectionalLight(0xffffff, 1.4);
-    keyLight.position.set(3, 5, 4);
+    scene.add(new THREE.AmbientLight(0xffffff, 0.72));
+    const keyLight = new THREE.DirectionalLight("#FFF4D6", 1.65);
+    keyLight.position.set(3.5, 5.2, 4.4);
     scene.add(keyLight);
-    const rimLight = new THREE.DirectionalLight("__ACCENT_COLOR__", 1.1);
-    rimLight.position.set(-4, -2, 2);
+    const rimLight = new THREE.DirectionalLight("__ACCENT_COLOR__", 1.35);
+    rimLight.position.set(-4.2, -2.2, 2.5);
     scene.add(rimLight);
+    const xrayFill = new THREE.DirectionalLight("__ACCENT_COLOR__", 0.65);
+    xrayFill.position.set(0, 3.0, -3.5);
+    scene.add(xrayFill);
+
+    function createGearMesh(teeth, innerR, outerR, depth, fillColor, wireColor) {
+      const shape = new THREE.Shape();
+      const totalPts = teeth * 4;
+      for (let i = 0; i < totalPts; i++) {
+        const ang = (i / totalPts) * Math.PI * 2;
+        const phase = i % 4;
+        const r = phase === 1 || phase === 2 ? outerR : innerR;
+        const x = Math.cos(ang) * r;
+        const y = Math.sin(ang) * r;
+        if (i === 0) shape.moveTo(x, y);
+        else shape.lineTo(x, y);
+      }
+      shape.closePath();
+
+      const hole = new THREE.Path();
+      hole.absarc(0, 0, innerR * 0.32, 0, Math.PI * 2, true);
+      shape.holes.push(hole);
+
+      const geo = new THREE.ExtrudeGeometry(shape, {
+        depth,
+        bevelEnabled: true,
+        bevelSegments: 1,
+        steps: 1,
+        bevelSize: 0.015,
+        bevelThickness: 0.015,
+      });
+      geo.center();
+
+      const mesh = new THREE.Mesh(
+        geo,
+        new THREE.MeshStandardMaterial({
+          color: fillColor,
+          emissive: fillColor,
+          emissiveIntensity: 0.14,
+          metalness: 0.72,
+          roughness: 0.28,
+        })
+      );
+      mesh.add(
+        new THREE.LineSegments(
+          new THREE.EdgesGeometry(geo, 22),
+          new THREE.LineBasicMaterial({ color: wireColor })
+        )
+      );
+      return mesh;
+    }
 
     const group = new THREE.Group();
-    const coreGeo = __VARIANT__ === "monolith"
-      ? new THREE.BoxGeometry(1.1, 2.5, 0.38)
-      : new THREE.IcosahedronGeometry(1.0, 1);
-    const coreMat = new THREE.MeshStandardMaterial({
-      color: "__SECONDARY_COLOR__",
-      emissive: "__ACCENT_COLOR__",
-      emissiveIntensity: 0.3,
-      metalness: 0.45,
-      roughness: 0.35,
-      flatShading: true,
-    });
-    const core = new THREE.Mesh(coreGeo, coreMat);
-    group.add(core);
-    core.add(
-      new THREE.LineSegments(
-        new THREE.EdgesGeometry(coreGeo),
-        new THREE.LineBasicMaterial({ color: "__ACCENT_COLOR__" })
-      )
-    );
-    if (__VARIANT__ !== "monolith") {
+    const variant = __VARIANT__;
+    let shellLeft = null;
+    let shellRight = null;
+    let gearA = null;
+    let gearB = null;
+    let gearC = null;
+
+    if (variant === "bronze_lump") {
+      const geo = new THREE.IcosahedronGeometry(1.15, 2);
+      const pos = geo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i);
+        const y = pos.getY(i);
+        const z = pos.getZ(i);
+        const n = 1 + 0.14 * Math.sin(x * 3.1 + y * 2.4) * Math.cos(z * 2.8);
+        pos.setXYZ(i, x * n * 1.15, y * n * 0.88, z * n * 0.72);
+      }
+      geo.computeVertexNormals();
+      const lump = new THREE.Mesh(
+        geo,
+        new THREE.MeshStandardMaterial({
+          color: "#5C4728",
+          emissive: "#2C1D0B",
+          emissiveIntensity: 0.25,
+          metalness: 0.45,
+          roughness: 0.65,
+          flatShading: true,
+        })
+      );
+      lump.add(
+        new THREE.LineSegments(
+          new THREE.EdgesGeometry(geo, 16),
+          new THREE.LineBasicMaterial({ color: "__ACCENT_COLOR__" })
+        )
+      );
+      group.add(lump);
+
+      const pGeo = new THREE.BufferGeometry();
+      const pArr = new Float32Array(36 * 3);
+      for (let i = 0; i < 36; i++) {
+        pArr[i * 3] = Math.sin(i * 1.73) * 2.4;
+        pArr[i * 3 + 1] = Math.cos(i * 2.17) * 3.2;
+        pArr[i * 3 + 2] = Math.sin(i * 0.91 + 1.1) * 1.8;
+      }
+      pGeo.setAttribute("position", new THREE.BufferAttribute(pArr, 3));
+      group.add(new THREE.Points(pGeo, new THREE.PointsMaterial({ color: "#38BDF8", size: 0.045 })));
+      group.scale.setScalar(0.84);
+      group.position.set(0, 0.32, 0);
+    } else if (variant === "gear_train") {
+      gearA = createGearMesh(24, 0.84, 0.96, 0.18, "#D4A338", "#F4C95D");
+      gearB = createGearMesh(16, 0.56, 0.67, 0.16, "#B48327", "#38BDF8");
+      gearC = createGearMesh(12, 0.41, 0.52, 0.16, "#D4A338", "#F4C95D");
+      gearA.position.set(-0.22, 0.08, 0);
+      gearB.position.set(1.22, 0.08, 0.02);
+      gearC.position.set(-0.82, -1.16, 0.02);
+      group.add(gearA, gearB, gearC);
+
+      const plateGeoL = new THREE.BoxGeometry(1.15, 2.1, 0.14);
+      const plateMat = new THREE.MeshStandardMaterial({
+        color: "#3A3122",
+        metalness: 0.5,
+        roughness: 0.7,
+        flatShading: true,
+      });
+      shellLeft = new THREE.Mesh(plateGeoL, plateMat);
+      shellRight = new THREE.Mesh(plateGeoL.clone(), plateMat);
+      shellLeft.position.set(-0.58, 0.0, 0.34);
+      shellRight.position.set(0.58, 0.0, 0.34);
+      group.add(shellLeft, shellRight);
+      group.scale.setScalar(0.84);
+      group.position.set(0, 0.38, 0);
+    } else if (variant === "gear_halo") {
+      gearA = createGearMesh(28, 0.95, 1.08, 0.16, "#D4A338", "#F4C95D");
+      gearB = createGearMesh(18, 0.52, 0.62, 0.22, "#926A1E", "#38BDF8");
+      gearB.position.set(0, 0, 0.08);
+      group.add(gearA, gearB);
       for (let i = 0; i < 2; i++) {
         const ring = new THREE.Mesh(
-          new THREE.TorusGeometry(1.55 + i * 0.42, 0.025, 12, 64),
-          new THREE.MeshBasicMaterial({ color: "__ACCENT_COLOR__" })
+          new THREE.TorusGeometry(1.55 + i * 0.42, 0.018, 12, 72),
+          new THREE.MeshBasicMaterial({ color: i === 0 ? "#D4A338" : "#38BDF8" })
         );
-        ring.rotation.x = Math.PI * (0.35 + i * 0.2);
-        ring.rotation.y = i * 0.6;
+        ring.rotation.x = Math.PI * (0.34 + i * 0.16);
+        ring.rotation.y = i * 0.45;
         group.add(ring);
+      }
+      group.scale.setScalar(0.86);
+      group.position.set(0, 0.28, 0);
+    } else {
+      const coreGeo = variant === "monolith"
+        ? new THREE.BoxGeometry(1.1, 2.5, 0.38)
+        : new THREE.IcosahedronGeometry(1.0, 1);
+      const coreMat = new THREE.MeshStandardMaterial({
+        color: "__SECONDARY_COLOR__",
+        emissive: "__ACCENT_COLOR__",
+        emissiveIntensity: 0.3,
+        metalness: 0.45,
+        roughness: 0.35,
+        flatShading: true,
+      });
+      const core = new THREE.Mesh(coreGeo, coreMat);
+      group.add(core);
+      core.add(
+        new THREE.LineSegments(
+          new THREE.EdgesGeometry(coreGeo),
+          new THREE.LineBasicMaterial({ color: "__ACCENT_COLOR__" })
+        )
+      );
+      if (variant !== "monolith") {
+        for (let i = 0; i < 2; i++) {
+          const ring = new THREE.Mesh(
+            new THREE.TorusGeometry(1.55 + i * 0.42, 0.025, 12, 64),
+            new THREE.MeshBasicMaterial({ color: "__ACCENT_COLOR__" })
+          );
+          ring.rotation.x = Math.PI * (0.35 + i * 0.2);
+          ring.rotation.y = i * 0.6;
+          group.add(ring);
+        }
       }
     }
     scene.add(group);
 
+    const progressEl = document.getElementById("__SID__-progress-fill");
+    const eyebrowEl = document.getElementById("__SID__-eyebrow");
+    const titleEl = document.getElementById("__SID__-title");
+    const calloutEl = document.getElementById("__SID__-callout");
+    const capTimings = __CAPTION_TIMINGS_JSON__;
+    const capSpans = document.querySelectorAll("#__SID__-caption .__SID__-cw");
+
+    function easeOutCubic(x) {
+      return 1 - Math.pow(1 - x, 3);
+    }
+
     function renderAt(t) {
       const dur = Math.max(0.1, __DURATION__);
       const progress = Math.min(1, Math.max(0, t / dur));
-      group.rotation.y = t * 1.1;
-      group.rotation.x = Math.sin(t * 0.7) * 0.25;
+
+      if (variant === "gear_train") {
+        const splitP = easeOutCubic(Math.min(1, progress / 0.26));
+        if (shellLeft && shellRight) {
+          shellLeft.position.x = -0.58 - splitP * 2.2;
+          shellRight.position.x = 0.58 + splitP * 2.2;
+          shellLeft.rotation.z = -splitP * 0.35;
+          shellRight.rotation.z = splitP * 0.35;
+        }
+        if (gearA && gearB && gearC) {
+          gearA.rotation.z = t * 0.55;
+          gearB.rotation.z = -t * 0.55 * (24 / 16) + 0.19;
+          gearC.rotation.z = -t * 0.55 * (24 / 12);
+        }
+        group.rotation.y = Math.sin(progress * Math.PI) * 0.22;
+      } else if (variant === "gear_halo") {
+        if (gearA && gearB) {
+          gearA.rotation.z = t * 0.35;
+          gearB.rotation.z = -t * 0.52;
+        }
+        group.rotation.y = progress * 0.35;
+      } else {
+        group.rotation.y = t * 0.85;
+        group.rotation.x = Math.sin(t * 0.6) * 0.2;
+      }
+
       if (__CAMERA_MOTION__ === "zoom_in") {
-        camera.position.set(0, 0.2, 5.6 - 1.4 * __CAMERA_INTENSITY__ * progress);
+        camera.position.set(0, 0.2, 5.7 - 1.3 * __CAMERA_INTENSITY__ * progress);
+      } else if (__CAMERA_MOTION__ === "zoom_out") {
+        camera.position.set(0, 0.18, 4.7 + 1.1 * __CAMERA_INTENSITY__ * progress);
       } else if (__CAMERA_MOTION__ === "orbit") {
-        const angle = progress * Math.PI * 0.6 * (0.5 + __CAMERA_INTENSITY__);
-        camera.position.set(Math.sin(angle) * 1.4, 0.35, 5.0 * Math.cos(angle * 0.5));
+        const angle = (progress - 0.5) * Math.PI * 0.45 * (0.6 + __CAMERA_INTENSITY__);
+        camera.position.set(Math.sin(angle) * 1.4, 0.28, 5.1 * Math.cos(angle * 0.4));
       } else {
         camera.position.set(0, 0.25, 5.2);
       }
       camera.lookAt(0, 0, 0);
       renderer.render(scene, camera);
+
+      const enter = easeOutCubic(Math.min(1, t / 0.4));
+      if (eyebrowEl) eyebrowEl.style.opacity = enter.toFixed(3);
+      if (titleEl) {
+        titleEl.style.opacity = enter.toFixed(3);
+        titleEl.style.transform = `translateY(${((1 - enter) * 18).toFixed(1)}px)`;
+      }
+      if (calloutEl) {
+        const cEnter = easeOutCubic(Math.min(1, Math.max(0, (t - 0.35) / 0.4)));
+        calloutEl.style.opacity = cEnter.toFixed(3);
+      }
+      if (progressEl && __HAS_PROGRESS__) {
+        const pct = __PROGRESS_START__ + (__PROGRESS_END__ - __PROGRESS_START__) * progress;
+        progressEl.style.width = `${pct.toFixed(2)}%`;
+      }
+      if (Array.isArray(capTimings) && capSpans.length > 0) {
+        capSpans.forEach((sp, i) => {
+          const wt = capTimings[i];
+          if (wt && t >= wt.start && t <= wt.end) {
+            sp.className = "__SID__-cw is-active";
+          } else {
+            sp.className = sp.dataset.hi === "1" ? "__SID__-cw is-hi" : "__SID__-cw";
+          }
+        });
+      }
     }
 
-    window.addEventListener("hf-seek", (e) => renderAt(e.detail.time));
+    const START_TIME = __START_TIME__;
+    window.addEventListener("hf-seek", (e) => {
+      const d = (e && e.detail) || {};
+      const localT = typeof d.localTime === "number"
+        ? d.localTime
+        : Math.max(0, Number(d.time || 0) - START_TIME);
+      renderAt(localT);
+    });
     renderAt(0);
   </script>
 </template>
