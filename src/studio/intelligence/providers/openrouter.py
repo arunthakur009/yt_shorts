@@ -52,7 +52,7 @@ class OpenRouterProvider:
         if not key:
             raise LLMConfigurationError(
                 f"Environment variable '{self.config.api_key_env}' is not set. "
-                "Export your OpenRouter API key to use live Stage 4 LLM generation."
+                "Export your OpenRouter API key to use standalone LLM generation."
             )
         return key
 

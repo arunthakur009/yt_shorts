@@ -1,0 +1,73 @@
+"""Optional, isolated YouTube upload integration with human approval gates."""
+
+from studio.youtube.client import (
+    DEFAULT_RESUMABLE_CHUNK_SIZE,
+    YouTubeAPIError,
+    YouTubeDataClient,
+    YouTubeUploadUncertainError,
+)
+from studio.youtube.models import (
+    DEFAULT_YOUTUBE_SCOPES,
+    YOUTUBE_FORCE_SSL_SCOPE,
+    YOUTUBE_UPLOAD_SCOPE,
+    OAuthClientConfig,
+    OAuthTokenRecord,
+    ThumbnailValidationResult,
+    UploadState,
+    VerificationState,
+    YouTubeAccountStatus,
+    YouTubeChannelInfo,
+    YouTubeHistoryLedger,
+    YouTubePrepareSummary,
+    YouTubePublishRecord,
+    YouTubeVerificationResult,
+)
+from studio.youtube.oauth import (
+    YouTubeAuthorizationRejectedError,
+    YouTubeCredentialsMissingError,
+    YouTubeOAuthError,
+    YouTubeOAuthManager,
+    YouTubeTokenRevokedError,
+    load_client_secrets,
+    redact_secrets,
+    resolve_client_secrets_path,
+)
+from studio.youtube.service import (
+    DuplicateUploadPreventedError,
+    YouTubePublishingError,
+    YouTubePublishingService,
+    validate_thumbnail_file,
+)
+
+__all__ = [
+    "DEFAULT_RESUMABLE_CHUNK_SIZE",
+    "DEFAULT_YOUTUBE_SCOPES",
+    "DuplicateUploadPreventedError",
+    "OAuthClientConfig",
+    "OAuthTokenRecord",
+    "ThumbnailValidationResult",
+    "UploadState",
+    "VerificationState",
+    "YOUTUBE_FORCE_SSL_SCOPE",
+    "YOUTUBE_UPLOAD_SCOPE",
+    "YouTubeAPIError",
+    "YouTubeAccountStatus",
+    "YouTubeAuthorizationRejectedError",
+    "YouTubeChannelInfo",
+    "YouTubeCredentialsMissingError",
+    "YouTubeDataClient",
+    "YouTubeHistoryLedger",
+    "YouTubeOAuthError",
+    "YouTubeOAuthManager",
+    "YouTubePrepareSummary",
+    "YouTubePublishRecord",
+    "YouTubePublishingError",
+    "YouTubePublishingService",
+    "YouTubeTokenRevokedError",
+    "YouTubeUploadUncertainError",
+    "YouTubeVerificationResult",
+    "load_client_secrets",
+    "redact_secrets",
+    "resolve_client_secrets_path",
+    "validate_thumbnail_file",
+]

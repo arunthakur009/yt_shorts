@@ -1,4 +1,4 @@
-"""Stage 4 storyboard generation and timeline normalization."""
+"""Storyboard generation and timeline normalization."""
 
 from studio.intelligence.storyboarding.engine import StoryboardEngine
 from studio.intelligence.storyboarding.scene_planner import (

@@ -108,7 +108,7 @@ def to_strict_json_schema(schema_cls: type[BaseModel]) -> dict[str, Any]:
 
 @runtime_checkable
 class IntelligenceLLMProvider(Protocol):
-    """Protocol implemented by all Stage 4+ LLM providers."""
+    """Protocol implemented by all LLM providers."""
 
     @property
     def name(self) -> str:

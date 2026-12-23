@@ -1,4 +1,4 @@
-"""Unit and real-video end-to-end tests for Stage 4.3 Reference Video Intelligence."""
+"""Unit and real-video end-to-end tests for Reference Video Intelligence."""
 
 from __future__ import annotations
 
@@ -271,7 +271,7 @@ def test_real_video_inspection_analysis_reconciliation_and_staleness(
     assert json.loads(insp_res.stdout)["analysis_status"] == "stale"
 
 
-def test_reference_profile_conflicts_and_stage4_selective_invalidation_e2e(
+def test_reference_profile_conflicts_and_selective_invalidation_e2e(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

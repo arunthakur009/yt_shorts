@@ -14,7 +14,7 @@ from studio.schemas import VideoConfig
 
 
 class StoryboardEngine:
-    """Generates and validates Stage-2-compatible storyboards from a ScriptPlan."""
+    """Generates and validates renderer-compatible storyboards from a ScriptPlan."""
 
     def __init__(self, llm_provider: IntelligenceLLMProvider) -> None:
         self.llm = llm_provider

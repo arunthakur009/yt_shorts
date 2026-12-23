@@ -1,0 +1,62 @@
+{
+  "project_id": "mary-celeste",
+  "title": "The Ship With No Crew",
+  "hook": "In December 1872, a ship was found drifting in the Atlantic.",
+  "conclusion": "They were never seen again.",
+  "target_duration_seconds": 17.0,
+  "estimated_total_duration_seconds": 15.0,
+  "word_budget": {
+    "target_duration_seconds": 17.0,
+    "total_pause_seconds": 1.5,
+    "available_speech_seconds": 15.5,
+    "effective_words_per_second": 2.677,
+    "max_words": 41,
+    "recommended_words": 36
+  },
+  "segments": [
+    {
+      "id": "seg_01",
+      "role": "hook",
+      "scene_id": "scene_01",
+      "text": "In December 1872, a ship was found drifting in the Atlantic.",
+      "estimated_duration_seconds": 4.3,
+      "pause_after_ms": 300,
+      "supporting_claim_ids": [
+        "claim_01"
+      ]
+    },
+    {
+      "id": "seg_02",
+      "role": "setup",
+      "scene_id": "scene_02",
+      "text": "The Mary Celeste was still seaworthy, her cargo intact.",
+      "estimated_duration_seconds": 3.8,
+      "pause_after_ms": 300,
+      "supporting_claim_ids": [
+        "claim_02"
+      ]
+    },
+    {
+      "id": "seg_03",
+      "role": "discovery",
+      "scene_id": "scene_03",
+      "text": "But the lifeboat was gone, and so were all ten people aboard.",
+      "estimated_duration_seconds": 4.2,
+      "pause_after_ms": 300,
+      "supporting_claim_ids": [
+        "claim_03"
+      ]
+    },
+    {
+      "id": "seg_04",
+      "role": "conclusion",
+      "scene_id": "scene_04",
+      "text": "They were never seen again.",
+      "estimated_duration_seconds": 2.0,
+      "pause_after_ms": 300,
+      "supporting_claim_ids": [
+        "claim_03"
+      ]
+    }
+  ]
+}

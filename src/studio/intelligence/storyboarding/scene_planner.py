@@ -1,4 +1,4 @@
-"""Scene timeline normalization and Stage 2 renderer compatibility helpers."""
+"""Scene timeline normalization and renderer compatibility helpers."""
 
 from __future__ import annotations
 
@@ -47,7 +47,7 @@ def normalize_and_validate_storyboard(
     video_config: VideoConfig,
     project_dir: Path | None = None,
 ) -> CreativeStoryboardPlan:
-    """Normalize contiguous start times and verify Stage 2 TimelineCalculator compatibility."""
+    """Normalize contiguous start times and verify TimelineCalculator compatibility."""
     ordered = sorted(plan.scenes, key=lambda s: s.order)
     if not ordered:
         raise StoryboardPlanningError("Storyboard must contain at least one scene.")
@@ -103,9 +103,9 @@ def normalize_and_validate_storyboard(
             "scenes": fixed_scenes,
         }
     )
-    stage2_sb = normalized.to_stage2_storyboard()
-    # Verify Stage 2 TimelineCalculator accepts every scene_type and transition
-    TimelineCalculator.build(stage2_sb, video_config)
+    render_sb = normalized.to_storyboard()
+    # Verify TimelineCalculator accepts every scene_type and transition
+    TimelineCalculator.build(render_sb, video_config)
 
     # Verify script segment scene references align if present
     valid_scene_ids = {s.scene_id for s in fixed_scenes}

@@ -1,4 +1,4 @@
-"""Stage 4 scriptwriting and voice-aware timing engine."""
+"""Scriptwriting and voice-aware timing engine."""
 
 from studio.intelligence.scripting.engine import (
     ScriptDurationExceededError,

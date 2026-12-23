@@ -185,7 +185,7 @@ def build_deterministic_analysis(
             confidence=1.0,
             evidence_basis="measured_metadata",
             kind="observation",
-            suggested_adaptation="Supply original Stage 3 narration, music, and SFX cues.",
+            suggested_adaptation="Supply original narration, music, and SFX cues.",
         ),
         ExtractedCharacteristic(
             characteristic="Recommended pacing adaptation",

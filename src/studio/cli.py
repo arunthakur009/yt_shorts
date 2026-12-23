@@ -1,4 +1,4 @@
-"""Typer CLI for Beyond the Unknown Studio (Stage 1 Foundation)."""
+"""Typer CLI for Beyond the Unknown Studio."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ import os
 import shutil
 import sqlite3
 import sys
+from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
@@ -35,33 +36,38 @@ from studio.intelligence import (
     ValidationFailureError,
 )
 from studio.project import ProjectEngine, ProjectEngineError
+from studio.publishing import PublishingRejectedError
+from studio.quality import VideoProbeError, probe_video
 from studio.references import ReferenceInspectionError, ReferenceNotFoundError
 from studio.registry import ProjectNotFoundError, ProjectRegistry
 from studio.rendering import detect_hyperframes_runtime
-from studio.schemas import LifecycleStage, VisualStyle
+from studio.schemas import LifecycleStage, VisualStyle, YouTubeVisibility
+from studio.youtube import (
+    DuplicateUploadPreventedError,
+    YouTubeAPIError,
+    YouTubeOAuthError,
+    YouTubeOAuthManager,
+    YouTubePrepareSummary,
+    YouTubePublishingError,
+    YouTubePublishingService,
+    YouTubeUploadUncertainError,
+)
 
 app = typer.Typer(
     name="studio",
     no_args_is_help=True,
     help=(
-        f"{PRODUCT_NAME} — prompt-driven, code-first YouTube Shorts project engine.\n\n"
-        "Examples:\n"
-        '  studio create "Create a cinematic Short about the Mary Celeste mystery"\n'
-        "  studio creative research <project-id> --query \"deep ocean telemetry\"\n"
-        "  studio creative commit <project-id> --brief-file ... --script-file ... --storyboard-file ...\n"
-        '  studio create-from-prompt "Create a mysterious documentary Short about unexplained signals from space."\n'
-        "  studio inspect-creative <project-id> --json\n"
-        "  studio revise <project-id> --artifact brief --renderer code_driven\n"
-        "  studio create --prompt-file idea.md\n"
-        "  studio list\n"
-        "  studio show <project-id>\n"
-        "  studio validate <project-id>\n"
-        "  studio status <project-id>\n"
-        "  studio audio doctor\n"
-        "  studio audio generate <project-id> --script-file narration.json\n"
-        "  studio render <project-id> --preview\n"
-        "  studio inspect-render <project-id>\n"
-        "  studio doctor"
+        f"{PRODUCT_NAME} — a local, AI-assisted studio for cinematic, research-driven "
+        "historical videos and YouTube Shorts.\n\n"
+        "Typical workflow:\n"
+        '  studio create "The mystery of the Mary Celeste"\n'
+        "  studio creative commit <project-id> --brief-file brief.json ...\n"
+        "  studio inspect-creative <project-id>\n"
+        "  studio audio generate <project-id>\n"
+        "  studio audio mix <project-id>\n"
+        "  studio render <project-id> --with-audio\n"
+        "  studio inspect-render <project-id>\n\n"
+        "Finished videos are saved under projects/<project-id>/renders/."
     ),
 )
 
@@ -69,7 +75,7 @@ audio_app = typer.Typer(
     name="audio",
     no_args_is_help=True,
     help=(
-        "Audio & narration production commands (TTS, subtitles, music/SFX mixing, QA).\n\n"
+        "Generate narration and captions, mix music and sound effects, and check audio quality.\n\n"
         "Examples:\n"
         "  studio audio doctor\n"
         "  studio audio voices --provider edge_tts\n"
@@ -78,13 +84,13 @@ audio_app = typer.Typer(
         "  studio audio inspect <project-id>"
     ),
 )
-app.add_typer(audio_app, name="audio")
+app.add_typer(audio_app, name="audio", rich_help_panel="Production")
 
 creative_app = typer.Typer(
     name="creative",
     no_args_is_help=True,
     help=(
-        "Coding-agent & deterministic Stage 4/4.2 creative workflow commands (no LLM API key required).\n\n"
+        "Develop a project's research, script, storyboard, and production plan (no LLM API key required).\n\n"
         "Examples:\n"
         '  studio creative research <project-id> --query "fast radio bursts" --json\n'
         "  studio creative budget <project-id> --duration 30 --json\n"
@@ -94,13 +100,13 @@ creative_app = typer.Typer(
         "  studio creative regenerate <project-id> --draft script=script.json --auto-plan --json"
     ),
 )
-app.add_typer(creative_app, name="creative")
+app.add_typer(creative_app, name="creative", rich_help_panel="Creative development")
 
 reference_app = typer.Typer(
     name="reference",
     no_args_is_help=True,
     help=(
-        "Reference video library & production style extraction commands.\n\n"
+        "Analyze reference videos and apply their pacing and style to a project.\n\n"
         "Examples:\n"
         "  studio reference add ./clip.mp4 --title 'Deep Ocean Ref' --json\n"
         "  studio reference list --json\n"
@@ -111,7 +117,27 @@ reference_app = typer.Typer(
         "  studio reference profile <project-id> --json"
     ),
 )
-app.add_typer(reference_app, name="reference")
+app.add_typer(reference_app, name="reference", rich_help_panel="Creative development")
+
+youtube_app = typer.Typer(
+    name="youtube",
+    no_args_is_help=True,
+    help=(
+        "Optional: upload a finished video to YouTube from the command line.\n\n"
+        "Not needed to produce or export videos; you can upload files from renders/ yourself.\n\n"
+        "Examples:\n"
+        "  studio youtube connect\n"
+        "  studio youtube status --json\n"
+        "  studio youtube prepare <project-id> --json\n"
+        "  studio youtube approve <project-id> --yes\n"
+        "  studio youtube upload <project-id> --privacy private --yes\n"
+        "  studio youtube verify <project-id> --json\n"
+        "  studio youtube history <project-id> --json\n"
+        "  studio youtube publish <project-id> --privacy public --yes\n"
+        "  studio youtube schedule <project-id> --at 2027-01-15T18:00:00Z --yes"
+    ),
+)
+app.add_typer(youtube_app, name="youtube", rich_help_panel="Optional integrations")
 
 console = Console()
 err_console = Console(stderr=True)
@@ -149,8 +175,9 @@ def main(
 
 @app.command(
     "create",
+    rich_help_panel="Projects",
     help=(
-        "Create a new YouTube Shorts project from a prompt or prompt file.\n\n"
+        "Create a new video project from a prompt or prompt file.\n\n"
         "Examples:\n"
         '  studio create "Create a cinematic Short about the Mary Celeste mystery"\n'
         "  studio create --prompt-file idea.md --template documentary"
@@ -268,6 +295,7 @@ def create_command(
 
 @app.command(
     "list",
+    rich_help_panel="Projects",
     help=(
         "List registered projects with ID, title, creation date, format, and status.\n\n"
         "Examples:\n"
@@ -343,6 +371,7 @@ def list_command(
 
 @app.command(
     "show",
+    rich_help_panel="Projects",
     help=(
         "Show configuration, original prompt, lifecycle status, and artifacts for a project.\n\n"
         "Example:\n"
@@ -408,6 +437,7 @@ def show_command(
 
 @app.command(
     "validate",
+    rich_help_panel="Projects",
     help=(
         "Validate required files, schema correctness, asset integrity, and lifecycle consistency.\n\n"
         "Example:\n"
@@ -458,6 +488,7 @@ def validate_command(
 
 @app.command(
     "status",
+    rich_help_panel="Projects",
     help=(
         "Display current lifecycle stage, completed stages, and remaining stages.\n\n"
         "Example:\n"
@@ -525,8 +556,9 @@ def status_command(
 
 @app.command(
     "doctor",
+    rich_help_panel="System",
     help=(
-        "Check Python, dependencies, FFmpeg (optional in Stage 1), permissions, and SQLite.\n\n"
+        "Check that Python, FFmpeg, Node.js, optional providers, and the workspace are ready.\n\n"
         "Example:\n"
         "  studio doctor"
     ),
@@ -659,6 +691,27 @@ def doctor_command(
             "Set TAVILY_API_KEY or BRAVE_API_KEY for web search (or use --no-research).",
         )
 
+    # Shown only once configured: YouTube upload is not part of the normal workflow.
+    yt_status = YouTubeOAuthManager().status(verify_live=False)
+    if yt_status.connected and yt_status.channel is not None:
+        _add_check(
+            "YouTube OAuth",
+            "OK",
+            f"Connected channel '{yt_status.channel.title}' ({yt_status.channel.channel_id}); creds={yt_status.credentials_file}",
+        )
+    elif yt_status.connected:
+        _add_check(
+            "YouTube OAuth",
+            "OK",
+            f"OAuth token stored cleanly at {yt_status.credentials_file}.",
+        )
+    elif yt_status.client_secrets_configured:
+        _add_check(
+            "YouTube OAuth",
+            "WARN",
+            f"Client secrets found ({yt_status.client_secrets_path}); run 'studio youtube connect' to authorize.",
+        )
+
     # 4. Project & state directory permissions
     try:
         paths.ensure_runtime_dirs()
@@ -704,6 +757,7 @@ def doctor_command(
 
 @app.command(
     "render",
+    rich_help_panel="Production",
     help=(
         "Render a project's validated storyboard into a vertical MP4.\n\n"
         "Examples:\n"
@@ -812,6 +866,7 @@ def render_command(
 
 @app.command(
     "inspect-render",
+    rich_help_panel="Production",
     help=(
         "Inspect rendered MP4 artifacts, FFprobe stream details, and QA results for a project.\n\n"
         "Example:\n"
@@ -866,7 +921,7 @@ def inspect_render_command(
 
 @audio_app.command("doctor", help="Check TTS providers (Edge TTS, Kokoro) and FFmpeg audio tools.")
 def audio_doctor_command() -> None:
-    """Inspect Stage 3 audio runtime readiness."""
+    """Inspect audio runtime readiness."""
     table = Table(title=f"{PRODUCT_NAME} — Audio Doctor")
     table.add_column("Check", style="bold")
     table.add_column("Status", no_wrap=True)
@@ -1050,6 +1105,7 @@ def audio_inspect_command(
 
 @app.command(
     "create-from-prompt",
+    rich_help_panel="Projects",
     help=(
         "Generate creative brief, research report, narration script, storyboard, and production plan "
         "from one natural-language prompt, then pause for human review.\n\n"
@@ -1134,7 +1190,7 @@ def create_from_prompt_command(
         help="Emit machine-readable JSON summary.",
     ),
 ) -> None:
-    """Create a project and run the Stage 4 Creative Intelligence pipeline."""
+    """Create a project and run the full creative planning pipeline."""
     if prompt is not None and prompt_file is not None:
         err_console.print("[red]Error:[/red] Provide either a prompt argument or --prompt-file, not both.")
         raise typer.Exit(code=2)
@@ -1220,8 +1276,9 @@ def create_from_prompt_command(
 
 @app.command(
     "inspect-creative",
+    rich_help_panel="Creative development",
     help=(
-        "Inspect Stage 4 creative artifacts (brief, research, script, storyboard, production plan) "
+        "Inspect creative artifacts (brief, research, script, storyboard, production plan) "
         "and check downstream dependency staleness.\n\n"
         "Example:\n"
         "  studio inspect-creative <project-id>"
@@ -1287,10 +1344,10 @@ def inspect_creative_command(
             f"sources={len(bundle.research.sources)}, claims={len(bundle.research.claims)})"
         )
         for src in bundle.research.sources:
-            console.print(f"  - [{src.source_id}] {src.title} ({src.url})")
+            console.print(f"  - \\[{src.source_id}] {src.title} ({src.url})")
         for claim in bundle.research.claims:
             refs = ", ".join(claim.supporting_source_ids) or "none"
-            console.print(f"  - [{claim.status.value}] {claim.statement} (sources: {refs})")
+            console.print(f"  - \\[{claim.status.value}] {claim.statement} (sources: {refs})")
 
     if bundle.script is not None:
         console.print(
@@ -1299,7 +1356,7 @@ def inspect_creative_command(
         )
         for seg in bundle.script.segments:
             console.print(
-                f"  - {seg.id} [{seg.role}] -> {seg.scene_id} "
+                f"  - {seg.id} \\[{seg.role}] -> {seg.scene_id} "
                 f"(~{seg.estimated_duration_seconds:.2f}s): {seg.text}"
             )
 
@@ -1346,8 +1403,9 @@ def inspect_creative_command(
 
 @app.command(
     "revise",
+    rich_help_panel="Creative development",
     help=(
-        "Revise an individual Stage 4 creative artifact (brief, research, script, storyboard, "
+        "Revise an individual creative artifact (brief, research, script, storyboard, "
         "production_plan), archive the previous version, and selectively mark dependents stale.\n\n"
         "Examples:\n"
         "  studio revise <project-id> --artifact brief --renderer code_driven\n"
@@ -1563,7 +1621,7 @@ def creative_research_command(
 
     console.print(f"[green]Stored {len(sources)} deduplicated source(s).[/green]")
     for src in sources:
-        console.print(f"  - [{src.source_id}] {src.title} ({src.url})")
+        console.print(f"  - \\[{src.source_id}] {src.title} ({src.url})")
 
 
 @creative_app.command(
@@ -2279,6 +2337,699 @@ def reference_profile_command(
     console.print(f"References: {', '.join(profile.reference_ids)}")
     console.print(f"Pacing:     {profile.desired_pacing}")
     console.print(f"Direction:  {profile.visual_direction}")
+
+
+def _build_youtube_service(base_dir: Path | None = None) -> YouTubePublishingService:
+    paths = StudioPaths.resolve(base_dir=base_dir)
+    return YouTubePublishingService(registry=ProjectRegistry(paths.db_path))
+
+
+def _youtube_error_exit(
+    exc: Exception,
+    *,
+    json_output: bool,
+) -> typer.Exit:
+    if isinstance(exc, ProjectNotFoundError):
+        code, etype = 5, "project_not_found"
+    elif isinstance(exc, (PublishingRejectedError, ValueError)):
+        code, etype = 2, "publishing_rejected"
+    elif isinstance(exc, YouTubeOAuthError):
+        code, etype = 3, "youtube_oauth_error"
+    elif isinstance(exc, DuplicateUploadPreventedError):
+        code, etype = 4, "duplicate_upload_prevented"
+    elif isinstance(exc, YouTubeUploadUncertainError):
+        code, etype = 6, "youtube_upload_uncertain"
+    elif isinstance(exc, (YouTubeAPIError, YouTubePublishingError)):
+        code, etype = 1, "youtube_publishing_error"
+    else:
+        code, etype = 1, "internal_error"
+
+    if json_output:
+        _emit_json({"error": str(exc), "error_type": etype, "exit_code": code})
+    else:
+        err_console.print(f"[red]Error ({etype}):[/red] {exc}")
+    return typer.Exit(code=code)
+
+
+def _require_confirmation(
+    *,
+    yes: bool,
+    json_output: bool,
+    prompt_text: str,
+) -> None:
+    if yes:
+        return
+    if json_output:
+        raise PublishingRejectedError(
+            "Sensitive YouTube action requires explicit '--yes' confirmation in JSON mode."
+        )
+    if not typer.confirm(prompt_text, default=False):
+        raise PublishingRejectedError("Action cancelled by user before confirmation.")
+
+
+# Wording required by YouTube API Services Terms of Service, section 9.1.
+YOUTUBE_UPLOAD_NOTICE = (
+    "By clicking 'upload,' you certify that the content you are uploading complies with the YouTube Terms "
+    "of Service (including the YouTube Community Guidelines) at https://www.youtube.com/t/terms. "
+    "Please be sure not to violate others' copyright or privacy rights."
+)
+
+
+def _print_youtube_summary(
+    svc: YouTubePublishingService,
+    summary: YouTubePrepareSummary,
+    *,
+    heading: str,
+    privacy: str,
+) -> None:
+    """Show everything an approval or upload covers, unabridged and without markup parsing."""
+    ch = summary.target_channel
+    try:
+        info = probe_video(svc.registry.get_project(summary.project_id).project_dir / summary.video_path)
+        media = f"{info.width}x{info.height}, {info.duration_seconds:.2f}s, {info.fps:.2f} fps"
+    except VideoProbeError as exc:
+        media = f"unavailable ({exc})"
+    meta = summary.metadata
+    console.print(f"[bold]{heading}[/bold]")
+    for label, value in (
+        ("Project", f"{summary.project_id} ({summary.lifecycle_status}, qa_passed={summary.qa_passed})"),
+        ("Channel", ch.title if ch else "NOT CONNECTED (upload will require re-approval)"),
+        ("Channel ID", ch.channel_id if ch else "-"),
+        ("Video", summary.video_path),
+        ("SHA-256", summary.video_checksum),
+        ("Media", media),
+        ("Title", meta.title),
+        ("Description", meta.description),
+        ("Tags", ", ".join(meta.tags) or "(none)"),
+        ("Category", meta.category_id),
+        ("Kids", "made for kids" if meta.made_for_kids else "not made for kids"),
+        ("Thumbnail", meta.thumbnail_path or "(none)"),
+        ("Playlist", meta.playlist_id or "(none)"),
+        ("Privacy", privacy.upper()),
+        ("Approvals", f"final_video={summary.final_video_approved}, metadata={summary.metadata_approved}"),
+    ):
+        console.print(f"{label + ':':<13}{value}", markup=False, highlight=False, soft_wrap=True)
+
+
+@youtube_app.command(
+    "connect",
+    help="Connect a Google/YouTube account via local OAuth 2.0 loopback PKCE flow.",
+)
+def youtube_connect_command(
+    client_secrets: Optional[Path] = typer.Option(
+        None,
+        "--client-secrets",
+        help="Path to Google Cloud Desktop/Installed OAuth client_secret.json.",
+    ),
+    no_browser: bool = typer.Option(
+        False, "--no-browser", help="Print OAuth consent URL instead of launching browser."
+    ),
+    timeout: int = typer.Option(180, "--timeout", min=15, max=600, help="OAuth callback timeout in seconds."),
+    json_output: bool = typer.Option(False, "--json", help="Emit non-sensitive connection status JSON."),
+) -> None:
+    """Run local OAuth authorization and save user credentials outside project directories."""
+    oauth = YouTubeOAuthManager()
+    try:
+        status = oauth.connect(
+            client_secrets_path=client_secrets,
+            open_browser=not no_browser,
+            timeout_seconds=timeout,
+            prompt_url_callback=(
+                None
+                if json_output
+                else lambda url: console.print(f"Authorize in browser:\n[cyan]{url}[/cyan]")
+            ),
+        )
+    except YouTubeOAuthError as exc:
+        raise _youtube_error_exit(exc, json_output=json_output) from exc
+
+    if json_output:
+        _emit_json(status.model_dump(mode="json"))
+        return
+
+    ch_desc = (
+        f"{status.channel.title} ({status.channel.channel_id})"
+        if status.channel
+        else "authenticated account"
+    )
+    console.print(f"[green]Connected YouTube account:[/green] {ch_desc}")
+    console.print(f"Credentials file: {status.credentials_file}")
+    console.print(f"Scopes:           {', '.join(status.scopes)}")
+
+
+@youtube_app.command(
+    "status",
+    help="Inspect connected YouTube OAuth account, target channel, and credential readiness.",
+)
+def youtube_status_command(
+    client_secrets: Optional[Path] = typer.Option(None, "--client-secrets", help="Optional client_secret.json path."),
+    verify_live: bool = typer.Option(
+        False, "--verify-live", help="Refresh token if expired and query live YouTube channel identity."
+    ),
+    json_output: bool = typer.Option(False, "--json", help="Emit status JSON."),
+) -> None:
+    """Show connected YouTube OAuth status cleanly without exposing tokens or secrets."""
+    oauth = YouTubeOAuthManager()
+    st = oauth.status(client_secrets_path=client_secrets, verify_live=verify_live)
+    if json_output:
+        _emit_json(st.model_dump(mode="json"))
+        return
+
+    console.print(f"[bold]Connected:[/bold] {'yes' if st.connected else 'no'}")
+    console.print(f"[bold]Client secrets:[/bold] {st.client_secrets_path or 'not found'}")
+    console.print(f"[bold]Credentials file:[/bold] {st.credentials_file}")
+    if st.channel:
+        console.print(f"[bold]Target channel:[/bold] {st.channel.title} ({st.channel.channel_id})")
+    if st.scopes:
+        console.print(f"[bold]Scopes:[/bold] {', '.join(st.scopes)}")
+    if st.token_expires_at:
+        console.print(
+            f"[bold]Token expires:[/bold] {st.token_expires_at.isoformat()} "
+            f"(needs_refresh={st.needs_refresh})"
+        )
+    if st.error:
+        err_console.print(f"[yellow]Note:[/yellow] {st.error}")
+
+
+@youtube_app.command(
+    "disconnect",
+    help="Revoke (best effort) and delete locally stored YouTube OAuth credentials.",
+)
+def youtube_disconnect_command(
+    no_revoke: bool = typer.Option(False, "--no-revoke", help="Delete local credentials without calling Google revoke."),
+    yes: bool = typer.Option(False, "--yes", "-y", help="Confirm disconnecting stored YouTube credentials."),
+    json_output: bool = typer.Option(False, "--json", help="Emit disconnect result JSON."),
+) -> None:
+    """Remove local YouTube credentials cleanly."""
+    try:
+        _require_confirmation(
+            yes=yes,
+            json_output=json_output,
+            prompt_text="Remove locally stored YouTube OAuth credentials?",
+        )
+    except PublishingRejectedError as exc:
+        raise _youtube_error_exit(exc, json_output=json_output) from exc
+
+    result = YouTubeOAuthManager().disconnect(revoke_remote=not no_revoke)
+    if json_output:
+        _emit_json(result)
+        return
+
+    console.print("[green]Disconnected YouTube account.[/green]")
+    console.print(f"Removed local credentials: {result['removed_local_credentials']}")
+    console.print(f"Remote token revoked:      {result['remote_token_revoked']}")
+
+
+@youtube_app.command(
+    "prepare",
+    help="Prepare/validate project YouTube metadata, render checksum, thumbnail, and approval readiness.",
+)
+def youtube_prepare_command(
+    project_id: str = typer.Argument(..., help="Target project ID."),
+    render_version: Optional[str] = typer.Option(None, "--render-version", help="Specific final_<ver>.mp4 tag."),
+    title: Optional[str] = typer.Option(None, "--title", help="Set YouTube video title."),
+    description: Optional[str] = typer.Option(None, "--description", help="Set YouTube video description."),
+    tag: list[str] = typer.Option([], "--tag", help="Replace tags list (repeat --tag)."),
+    category_id: Optional[str] = typer.Option(None, "--category-id", help="YouTube category ID (default 27)."),
+    thumbnail: Optional[str] = typer.Option(None, "--thumbnail", help="Project-relative JPEG/PNG thumbnail path."),
+    playlist_id: Optional[str] = typer.Option(None, "--playlist-id", help="Optional YouTube playlist ID."),
+    made_for_kids: Optional[bool] = typer.Option(None, "--made-for-kids/--not-for-kids", help="Declared COPPA flag."),
+    json_output: bool = typer.Option(False, "--json", help="Emit preparation summary JSON."),
+    base_dir: Optional[Path] = typer.Option(None, "--base-dir", help="Override workspace root."),
+) -> None:
+    """Prepare upload metadata without approving or uploading."""
+    svc = _build_youtube_service(base_dir)
+    try:
+        summary = svc.prepare(
+            project_id,
+            render_version=render_version,
+            title=title,
+            description=description,
+            tags=tag or None,
+            category_id=category_id,
+            thumbnail_path=thumbnail,
+            playlist_id=playlist_id,
+            made_for_kids=made_for_kids,
+        )
+    except (ProjectNotFoundError, YouTubePublishingError, ValueError) as exc:
+        raise _youtube_error_exit(exc, json_output=json_output) from exc
+
+    if json_output:
+        _emit_json(summary.model_dump(mode="json"))
+        return
+
+    ch = f"{summary.target_channel.title} ({summary.target_channel.channel_id})" if summary.target_channel else "not connected"
+    console.print(f"[bold]Prepared YouTube package:[/bold] {summary.project_id}")
+    console.print(f"Lifecycle:      {summary.lifecycle_status} (qa_passed={summary.qa_passed})")
+    console.print(f"Target channel: {ch}")
+    console.print(f"Video:          {summary.video_path} (sha256={summary.video_checksum[:12]}...)")
+    console.print(f"Title:          {summary.metadata.title}")
+    console.print(f"Privacy:        {summary.metadata.visibility.value}")
+    console.print(
+        f"Approvals:      final_video={summary.final_video_approved}, metadata={summary.metadata_approved}"
+    )
+    if summary.thumbnail_validation:
+        console.print(
+            f"Thumbnail:      {summary.thumbnail_validation.path} (valid={summary.thumbnail_validation.valid})"
+        )
+    for warn in summary.warnings:
+        console.print(f"[yellow]Warning:[/yellow] {warn}")
+
+
+@youtube_app.command(
+    "metadata",
+    help="Inspect or edit YouTube metadata cleanly (automatically invalidates stale metadata approvals).",
+)
+def youtube_metadata_command(
+    project_id: str = typer.Argument(..., help="Target project ID."),
+    title: Optional[str] = typer.Option(None, "--title", help="Update video title."),
+    description: Optional[str] = typer.Option(None, "--description", help="Update video description."),
+    tag: list[str] = typer.Option([], "--tag", help="Replace tags list (repeat --tag)."),
+    category_id: Optional[str] = typer.Option(None, "--category-id", help="Update category ID."),
+    thumbnail: Optional[str] = typer.Option(None, "--thumbnail", help="Set project-relative thumbnail path."),
+    playlist_id: Optional[str] = typer.Option(None, "--playlist-id", help="Set playlist ID."),
+    clear_thumbnail: bool = typer.Option(False, "--clear-thumbnail", help="Remove thumbnail setting."),
+    clear_playlist: bool = typer.Option(False, "--clear-playlist", help="Remove playlist setting."),
+    json_output: bool = typer.Option(False, "--json", help="Emit metadata JSON."),
+    base_dir: Optional[Path] = typer.Option(None, "--base-dir", help="Override workspace root."),
+) -> None:
+    """Inspect or edit publishing/metadata.json."""
+    svc = _build_youtube_service(base_dir)
+    editing = any(
+        [
+            title is not None,
+            description is not None,
+            bool(tag),
+            category_id is not None,
+            thumbnail is not None,
+            playlist_id is not None,
+            clear_thumbnail,
+            clear_playlist,
+        ]
+    )
+    try:
+        if editing:
+            summary = svc.update_metadata(
+                project_id,
+                title=title,
+                description=description,
+                tags=tag or None,
+                category_id=category_id,
+                thumbnail_path=thumbnail,
+                playlist_id=playlist_id,
+                clear_thumbnail=clear_thumbnail,
+                clear_playlist=clear_playlist,
+            )
+            payload = {
+                "project_id": project_id,
+                "metadata": summary.metadata.model_dump(mode="json"),
+                "metadata_checksum": summary.metadata_checksum,
+                "metadata_approved": summary.metadata_approved,
+            }
+        else:
+            meta, meta_sha = svc.get_metadata(project_id)
+            payload = {
+                "project_id": project_id,
+                "metadata": meta.model_dump(mode="json"),
+                "metadata_checksum": meta_sha,
+            }
+    except (ProjectNotFoundError, YouTubePublishingError, ValueError) as exc:
+        raise _youtube_error_exit(exc, json_output=json_output) from exc
+
+    if json_output:
+        _emit_json(payload)
+        return
+
+    meta_obj = payload["metadata"]
+    console.print(f"[bold]YouTube Metadata[/bold] ({project_id}, sha256={payload['metadata_checksum'][:12]}...)")
+    console.print(f"Title:       {meta_obj['title']}")
+    console.print(f"Description: {meta_obj['description']}")
+    console.print(f"Tags:        {', '.join(meta_obj['tags']) or '(none)'}")
+    console.print(f"Category:    {meta_obj['category_id']}")
+    console.print(f"Visibility:  {meta_obj['visibility']}")
+    console.print(f"Thumbnail:   {meta_obj['thumbnail_path'] or '(none)'}")
+    console.print(f"Playlist:    {meta_obj['playlist_id'] or '(none)'}")
+
+
+@youtube_app.command(
+    "approve",
+    help="Record explicit human approval for private upload OR separate public/unlisted/scheduled release.",
+)
+def youtube_approve_command(
+    project_id: str = typer.Argument(..., help="Target project ID."),
+    visibility: YouTubeVisibility = typer.Option(
+        YouTubeVisibility.PRIVATE,
+        "--visibility",
+        help="Approve private upload (default) or separate public/unlisted release.",
+    ),
+    schedule_at: Optional[str] = typer.Option(
+        None, "--schedule", help="Optional ISO-8601 timestamp with timezone to approve scheduling."
+    ),
+    render_version: Optional[str] = typer.Option(None, "--render-version", help="Specific final_<ver>.mp4 tag."),
+    approved_by: str = typer.Option("human_reviewer", "--approved-by", help="Reviewer name recorded in audit ledger."),
+    notes: Optional[str] = typer.Option(None, "--notes", help="Optional approval notes."),
+    yes: bool = typer.Option(False, "--yes", "-y", help="Confirm approval explicitly."),
+    json_output: bool = typer.Option(False, "--json", help="Emit approval JSON."),
+    base_dir: Optional[Path] = typer.Option(None, "--base-dir", help="Override workspace root."),
+) -> None:
+    """Display exact target video/metadata/channel and record explicit SHA-256-bound approval."""
+    svc = _build_youtube_service(base_dir)
+    try:
+        summary = svc.prepare(project_id, render_version=render_version)
+        if not json_output:
+            _print_youtube_summary(
+                svc, summary, heading="Approval Preview", privacy=visibility.value
+            )
+            console.print(f"Target action: visibility={visibility.value}" + (f", schedule={schedule_at}" if schedule_at else ""))
+
+        _require_confirmation(
+            yes=yes,
+            json_output=json_output,
+            prompt_text=f"Record explicit approval by '{approved_by}' for {project_id} ({visibility.value})?",
+        )
+
+        if schedule_at is not None:
+            parsed_ts = datetime.fromisoformat(schedule_at)
+            rec = svc.approve_schedule(
+                project_id,
+                publish_at=parsed_ts,
+                approved_by=approved_by,
+                notes=notes,
+            )
+            result = {"project_id": project_id, "approval": rec.model_dump(mode="json")}
+        elif visibility in {YouTubeVisibility.PUBLIC, YouTubeVisibility.UNLISTED}:
+            rec = svc.approve_publication(
+                project_id,
+                visibility=visibility,
+                approved_by=approved_by,
+                notes=notes,
+            )
+            result = {"project_id": project_id, "approval": rec.model_dump(mode="json")}
+        else:
+            vid_rec, meta_rec = svc.approve_upload(
+                project_id,
+                approved_by=approved_by,
+                notes=notes,
+                render_version=render_version,
+            )
+            result = {
+                "project_id": project_id,
+                "final_video_approval": vid_rec.model_dump(mode="json"),
+                "metadata_approval": meta_rec.model_dump(mode="json"),
+            }
+    except (
+        ProjectNotFoundError,
+        PublishingRejectedError,
+        YouTubePublishingError,
+        ValueError,
+    ) as exc:
+        raise _youtube_error_exit(exc, json_output=json_output) from exc
+
+    if json_output:
+        _emit_json(result)
+        return
+    console.print(f"[green]Recorded explicit approval[/green] for {project_id}.")
+
+
+@youtube_app.command(
+    "upload",
+    help="Upload an approved, QA-passed video to YouTube using resumable upload (defaults to private).",
+)
+def youtube_upload_command(
+    project_id: str = typer.Argument(..., help="Target project ID."),
+    privacy: YouTubeVisibility = typer.Option(
+        YouTubeVisibility.PRIVATE,
+        "--privacy",
+        help="Upload privacy status (strictly defaults to private).",
+    ),
+    render_version: Optional[str] = typer.Option(None, "--render-version", help="Specific final_<ver>.mp4 tag."),
+    resume: bool = typer.Option(True, "--resume/--no-resume", help="Probe/resume interrupted sessions cleanly."),
+    force_new: bool = typer.Option(False, "--force-new", help="Allow uploading even if same checksum already exists."),
+    yes: bool = typer.Option(False, "--yes", "-y", help="Confirm uploading to YouTube explicitly."),
+    json_output: bool = typer.Option(False, "--json", help="Emit YouTubePublishRecord JSON."),
+    base_dir: Optional[Path] = typer.Option(None, "--base-dir", help="Override workspace root."),
+) -> None:
+    """Upload approved render privately (or with separate release approval)."""
+    svc = _build_youtube_service(base_dir)
+    try:
+        summary = svc.prepare(project_id, render_version=render_version)
+        if not json_output:
+            _print_youtube_summary(
+                svc, summary, heading="Upload Confirmation Summary", privacy=privacy.value
+            )
+        err_console.print(YOUTUBE_UPLOAD_NOTICE, markup=False, highlight=False, soft_wrap=True)
+        _require_confirmation(
+            yes=yes,
+            json_output=json_output,
+            prompt_text=f"Upload '{summary.video_path}' to YouTube ({privacy.value})?",
+        )
+        record = svc.upload(
+            project_id,
+            privacy=privacy,
+            render_version=render_version,
+            resume=resume,
+            force_new=force_new,
+        )
+    except (
+        ProjectNotFoundError,
+        PublishingRejectedError,
+        YouTubeOAuthError,
+        DuplicateUploadPreventedError,
+        YouTubeUploadUncertainError,
+        YouTubeAPIError,
+        YouTubePublishingError,
+    ) as exc:
+        raise _youtube_error_exit(exc, json_output=json_output) from exc
+
+    if json_output:
+        _emit_json(record.model_dump(mode="json"))
+        return
+
+    console.print(f"[green]YouTube upload {record.upload_state.value}:[/green] {record.youtube_url}")
+    console.print(f"Attempt ID: {record.attempt_id}")
+    console.print(f"Privacy:    {record.privacy_status.value}")
+    if record.error_message:
+        err_console.print(f"[red]{record.error_message}[/red]")
+    if record.thumbnail_note:
+        console.print(f"Thumbnail:  {record.thumbnail_note}")
+
+
+@youtube_app.command(
+    "thumbnail",
+    help="Apply the approved custom thumbnail after YouTube finishes processing the uploaded video.",
+)
+def youtube_thumbnail_command(
+    project_id: str = typer.Argument(..., help="Target project ID."),
+    attempt_id: Optional[str] = typer.Option(None, "--attempt-id", help="Specific publishing attempt ID."),
+    yes: bool = typer.Option(False, "--yes", "-y", help="Confirm setting the thumbnail explicitly."),
+    json_output: bool = typer.Option(False, "--json", help="Emit updated YouTubePublishRecord JSON."),
+    base_dir: Optional[Path] = typer.Option(None, "--base-dir", help="Override workspace root."),
+) -> None:
+    """Set the thumbnail chosen in the approved metadata; privacy is never touched."""
+    svc = _build_youtube_service(base_dir)
+    try:
+        _require_confirmation(
+            yes=yes,
+            json_output=json_output,
+            prompt_text=f"Set the approved custom thumbnail on YouTube for {project_id}?",
+        )
+        record = svc.apply_thumbnail(project_id, attempt_id=attempt_id)
+    except (
+        ProjectNotFoundError,
+        PublishingRejectedError,
+        YouTubeOAuthError,
+        YouTubeAPIError,
+        YouTubePublishingError,
+    ) as exc:
+        raise _youtube_error_exit(exc, json_output=json_output) from exc
+
+    if json_output:
+        _emit_json(record.model_dump(mode="json"))
+        return
+    console.print(f"Thumbnail applied: {record.thumbnail_applied} — {record.thumbnail_note}")
+
+
+@youtube_app.command(
+    "verify",
+    help="Fetch uploaded video from YouTube Data API v3 and verify metadata & privacy state.",
+)
+def youtube_verify_command(
+    project_id: str = typer.Argument(..., help="Target project ID."),
+    attempt_id: Optional[str] = typer.Option(None, "--attempt-id", help="Specific publishing attempt ID."),
+    json_output: bool = typer.Option(False, "--json", help="Emit YouTubeVerificationResult JSON."),
+    base_dir: Optional[Path] = typer.Option(None, "--base-dir", help="Override workspace root."),
+) -> None:
+    """Verify uploaded video against intended metadata."""
+    svc = _build_youtube_service(base_dir)
+    try:
+        res = svc.verify(project_id, attempt_id=attempt_id)
+    except (
+        ProjectNotFoundError,
+        YouTubeOAuthError,
+        YouTubeAPIError,
+        YouTubePublishingError,
+    ) as exc:
+        raise _youtube_error_exit(exc, json_output=json_output) from exc
+
+    if json_output:
+        _emit_json(res.model_dump(mode="json"))
+        return
+
+    console.print(f"[bold]Verification:[/bold] {res.verification_state.value} (upload_state={res.upload_state.value})")
+    console.print(f"YouTube URL: {res.youtube_url}")
+    console.print(f"Channel ID:  {res.actual_channel_id or 'unknown'}")
+    console.print(f"Upload:      {res.remote_upload_status or 'unknown'}")
+    console.print(f"Processing:  {res.processing_status}")
+    if res.failure_reason:
+        err_console.print(f"[red]Failure reason:[/red] {res.failure_reason}")
+    console.print(f"Privacy:     {res.actual_privacy_status.value if res.actual_privacy_status else 'unknown'}")
+    for mismatch in res.mismatches:
+        err_console.print(f"[red]Mismatch:[/red] {mismatch}")
+
+
+@youtube_app.command(
+    "history",
+    help="Display persistent publishing history for a project across renders and attempts.",
+)
+def youtube_history_command(
+    project_id: str = typer.Argument(..., help="Target project ID."),
+    json_output: bool = typer.Option(False, "--json", help="Emit publishing history JSON."),
+    base_dir: Optional[Path] = typer.Option(None, "--base-dir", help="Override workspace root."),
+) -> None:
+    """List persistent YouTube publishing attempts cleanly."""
+    svc = _build_youtube_service(base_dir)
+    try:
+        attempts = svc.list_history(project_id)
+    except (ProjectNotFoundError, YouTubePublishingError) as exc:
+        raise _youtube_error_exit(exc, json_output=json_output) from exc
+
+    if json_output:
+        _emit_json({"project_id": project_id, "attempts": [a.model_dump(mode="json") for a in attempts]})
+        return
+
+    if not attempts:
+        console.print(f"No YouTube publishing attempts recorded for {project_id}.")
+        return
+
+    table = Table(title=f"YouTube Publishing History — {project_id}", box=box.ROUNDED)
+    table.add_column("Attempt", style="cyan")
+    table.add_column("Render")
+    table.add_column("Video ID")
+    table.add_column("State")
+    table.add_column("Verify")
+    table.add_column("Privacy")
+    table.add_column("Retries", justify="right")
+    for att in attempts:
+        table.add_row(
+            att.attempt_id,
+            att.render_version,
+            att.youtube_video_id or "-",
+            att.upload_state.value,
+            att.verification_state.value,
+            att.privacy_status.value,
+            str(att.retry_count),
+        )
+    console.print(table)
+
+
+@youtube_app.command(
+    "publish",
+    help="Change an uploaded private video to explicit public or unlisted visibility after separate approval.",
+)
+def youtube_publish_command(
+    project_id: str = typer.Argument(..., help="Target project ID."),
+    privacy: YouTubeVisibility = typer.Option(
+        ...,
+        "--privacy",
+        help="Target visibility ('public' or 'unlisted').",
+    ),
+    attempt_id: Optional[str] = typer.Option(None, "--attempt-id", help="Specific publishing attempt ID."),
+    yes: bool = typer.Option(False, "--yes", "-y", help="Confirm visibility publication explicitly."),
+    json_output: bool = typer.Option(False, "--json", help="Emit updated YouTubePublishRecord JSON."),
+    base_dir: Optional[Path] = typer.Option(None, "--base-dir", help="Override workspace root."),
+) -> None:
+    """Publish an already-uploaded private video with separate explicit human approval."""
+    svc = _build_youtube_service(base_dir)
+    try:
+        latest = svc.get_latest_attempt(project_id, attempt_id=attempt_id)
+        if not json_output and latest is not None:
+            console.print(
+                f"Target: video={latest.youtube_video_id} channel={latest.channel_title or latest.channel_id} "
+                f"title={latest.metadata_snapshot.title!r} -> privacy={privacy.value}"
+            )
+        _require_confirmation(
+            yes=yes,
+            json_output=json_output,
+            prompt_text=f"Change YouTube video visibility for {project_id} to '{privacy.value}'?",
+        )
+        updated = svc.publish_visibility(
+            project_id, visibility=privacy, attempt_id=attempt_id
+        )
+    except (
+        ProjectNotFoundError,
+        PublishingRejectedError,
+        YouTubeOAuthError,
+        YouTubeAPIError,
+        YouTubePublishingError,
+    ) as exc:
+        raise _youtube_error_exit(exc, json_output=json_output) from exc
+
+    if json_output:
+        _emit_json(updated.model_dump(mode="json"))
+        return
+    console.print(
+        f"[green]Updated visibility to {updated.privacy_status.value}:[/green] {updated.youtube_url} "
+        f"(verification={updated.verification_state.value})"
+    )
+
+
+@youtube_app.command(
+    "schedule",
+    help="Schedule an uploaded private video for future publication after separate explicit approval.",
+)
+def youtube_schedule_command(
+    project_id: str = typer.Argument(..., help="Target project ID."),
+    at: str = typer.Option(..., "--at", help="ISO-8601 publication timestamp WITH timezone (e.g. 2027-01-15T18:00:00Z)."),
+    attempt_id: Optional[str] = typer.Option(None, "--attempt-id", help="Specific publishing attempt ID."),
+    yes: bool = typer.Option(False, "--yes", "-y", help="Confirm scheduled publication explicitly."),
+    json_output: bool = typer.Option(False, "--json", help="Emit updated YouTubePublishRecord JSON."),
+    base_dir: Optional[Path] = typer.Option(None, "--base-dir", help="Override workspace root."),
+) -> None:
+    """Schedule a private YouTube video using explicit human approval."""
+    svc = _build_youtube_service(base_dir)
+    try:
+        parsed_ts = datetime.fromisoformat(at)
+        latest = svc.get_latest_attempt(project_id, attempt_id=attempt_id)
+        if not json_output and latest is not None:
+            console.print(
+                f"Target: video={latest.youtube_video_id} channel={latest.channel_title or latest.channel_id} "
+                f"schedule_at={at}"
+            )
+        _require_confirmation(
+            yes=yes,
+            json_output=json_output,
+            prompt_text=f"Schedule YouTube video for {project_id} at '{at}'?",
+        )
+        updated = svc.schedule_publication(
+            project_id, publish_at=parsed_ts, attempt_id=attempt_id
+        )
+    except (
+        ProjectNotFoundError,
+        PublishingRejectedError,
+        YouTubeOAuthError,
+        YouTubeAPIError,
+        YouTubePublishingError,
+        ValueError,
+    ) as exc:
+        raise _youtube_error_exit(exc, json_output=json_output) from exc
+
+    if json_output:
+        _emit_json(updated.model_dump(mode="json"))
+        return
+    console.print(
+        f"[green]Scheduled YouTube video[/green] {updated.youtube_url} for {updated.scheduled_publish_at} "
+        f"(privacy={updated.privacy_status.value}, verification={updated.verification_state.value})"
+    )
 
 
 if __name__ == "__main__":

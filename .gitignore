@@ -19,10 +19,15 @@ htmlcov/
 .mypy_cache/
 .ruff_cache/
 
-# Local environment secrets
+# Local configuration and secrets
 .env
+.env.*
+!.env.example
+client_secret*.json
+credentials.json
+.claude/settings.local.json
 
-# Node dependencies for Three.js scene runner
+# Node dependencies for the rendering engines
 node_modules/
 
 # Runtime state and generated user projects

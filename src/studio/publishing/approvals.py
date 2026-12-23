@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import uuid
+from datetime import datetime
 from pathlib import Path
 
 import yaml
@@ -78,6 +79,10 @@ class ApprovalManager:
         artifact_rel_path: str,
         approved_by: str = "human_reviewer",
         notes: str | None = None,
+        target_channel_id: str | None = None,
+        target_video_id: str | None = None,
+        target_visibility: str | None = None,
+        scheduled_publish_at: datetime | None = None,
     ) -> ApprovalRecord:
         """Record explicit human approval bound to an artifact's SHA-256 checksum."""
         config = self._load_config(project_dir)
@@ -130,6 +135,10 @@ class ApprovalManager:
             approved_by=approved_by,
             status=ApprovalStatus.APPROVED,
             notes=notes,
+            target_channel_id=target_channel_id,
+            target_video_id=target_video_id,
+            target_visibility=target_visibility,
+            scheduled_publish_at=scheduled_publish_at,
         )
         updated_records.append(new_record)
         ledger = ledger.model_copy(update={"updated_at": now, "records": updated_records})
@@ -231,6 +240,35 @@ class ApprovalManager:
             for r in new_records
         )
 
+        # Cascade invalidation to release/schedule approvals if underlying video or metadata is no longer approved.
+        release_stages = {
+            ApprovalStage.PUBLIC_RELEASE,
+            ApprovalStage.UNLISTED_RELEASE,
+            ApprovalStage.SCHEDULED_PUBLICATION,
+        }
+        if not active_video or not active_metadata:
+            cascaded_records: list[ApprovalRecord] = []
+            for rec in new_records:
+                if rec.stage in release_stages and rec.status == ApprovalStatus.APPROVED:
+                    reason = (
+                        f"Release approval '{rec.stage.value}' invalidated because underlying "
+                        "final_video or metadata approval is missing/invalidated."
+                    )
+                    invalidation_messages.append(reason)
+                    cascaded_records.append(
+                        rec.model_copy(
+                            update={
+                                "status": ApprovalStatus.INVALIDATED,
+                                "invalidated_at": now,
+                                "invalidation_reason": reason,
+                            }
+                        )
+                    )
+                    changed = True
+                else:
+                    cascaded_records.append(rec)
+            new_records = cascaded_records
+
         if changed:
             ledger = ledger.model_copy(update={"updated_at": now, "records": new_records})
             self.save_ledger(project_dir, ledger)
@@ -290,5 +328,6 @@ class ApprovalManager:
             elif stage == ApprovalStage.METADATA:
                 config.publishing.metadata_approved = False
             self._save_config(project_dir, config)
+            self.reconcile_approvals(project_dir)
 
         return messages

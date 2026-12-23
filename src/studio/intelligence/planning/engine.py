@@ -19,7 +19,7 @@ from studio.intelligence.planning.renderer_mapping import analyze_scene_requirem
 
 
 class ProductionPlanner:
-    """Builds a validated Stage 4 ProductionPlan ready for Stage 2/3 execution."""
+    """Builds a validated ProductionPlan ready for audio generation and rendering."""
 
     def build(
         self,

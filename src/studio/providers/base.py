@@ -70,7 +70,7 @@ class NarrationResult:
 
 @runtime_checkable
 class LLMProvider(Protocol):
-    """Protocol for language model providers used in research/scripting (Stage 2+)."""
+    """Protocol for language model providers used in research/scripting."""
 
     def generate(self, request: LLMRequest) -> LLMResponse:
         """Generate text from a structured prompt request."""
@@ -79,7 +79,7 @@ class LLMProvider(Protocol):
 
 @runtime_checkable
 class ImageProvider(Protocol):
-    """Protocol for image generation or sourcing providers (Stage 2+)."""
+    """Protocol for image generation or sourcing providers."""
 
     def generate_image(self, request: ImageGenerationRequest) -> ImageGenerationResult:
         """Produce an image asset at the requested output path."""
@@ -88,7 +88,7 @@ class ImageProvider(Protocol):
 
 @runtime_checkable
 class NarrationProvider(Protocol):
-    """Protocol for text-to-speech narration providers (Stage 2+)."""
+    """Protocol for text-to-speech narration providers."""
 
     def synthesize(self, request: NarrationRequest) -> NarrationResult:
         """Synthesize spoken narration audio to the requested output path."""

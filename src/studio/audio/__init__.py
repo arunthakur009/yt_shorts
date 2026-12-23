@@ -1,4 +1,4 @@
-"""Stage 3 audio, narration, subtitle, mixing, and quality assurance subsystem."""
+"""Audio, narration, subtitle, mixing, and quality assurance subsystem."""
 
 from studio.audio.assets import AudioAssetManager
 from studio.audio.base import (

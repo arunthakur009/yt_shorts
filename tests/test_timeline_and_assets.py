@@ -1,4 +1,4 @@
-"""Unit tests for Stage 2 storyboard timeline calculations and asset validation."""
+"""Unit tests for storyboard timeline calculations and asset validation."""
 
 from __future__ import annotations
 

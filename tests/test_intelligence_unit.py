@@ -1,4 +1,4 @@
-"""Deterministic unit tests for the Stage 4 Creative Intelligence Engine."""
+"""Deterministic unit tests for the creative intelligence engine."""
 
 from __future__ import annotations
 
@@ -524,8 +524,8 @@ def test_storyboard_planner_and_production_planner(tmp_path: Path) -> None:
     )
     assert normalized.scenes[1].start_time == 6.0
     assert normalized.scenes[1].duration == 6.0
-    stage2_sb = normalized.to_stage2_storyboard()
-    assert len(stage2_sb.scenes) == 2
+    render_sb = normalized.to_storyboard()
+    assert len(render_sb.scenes) == 2
 
     # Prepare project_dir with one reusable asset in assets/asset_manifest.json
     project_dir = tmp_path / "proj"

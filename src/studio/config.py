@@ -44,7 +44,18 @@ ASSET_MANIFEST_FILENAME = "assets/asset_manifest.json"
 APPROVAL_LEDGER_FILENAME = "approvals/approvals.json"
 ORIGINAL_PROMPT_FILENAME = "brief/original_prompt.txt"
 PUBLISHING_METADATA_FILENAME = "publishing/metadata.json"
+PUBLISHING_HISTORY_FILENAME = "publishing/history.json"
 QUALITY_REPORT_FILENAME = "quality/qa_report.json"
+
+
+def resolve_youtube_credentials_dir() -> Path:
+    """Resolve user-local directory for YouTube OAuth client secrets & tokens outside projects."""
+    env_dir = os.environ.get("STUDIO_YOUTUBE_CREDENTIALS_DIR")
+    if env_dir:
+        return Path(env_dir).expanduser().resolve()
+    xdg = os.environ.get("XDG_CONFIG_HOME")
+    base = Path(xdg).expanduser() if xdg else Path.home() / ".config"
+    return (base / "beyond-the-unknown-studio" / "youtube").resolve()
 
 
 def discover_base_dir(start: Path | None = None) -> Path:

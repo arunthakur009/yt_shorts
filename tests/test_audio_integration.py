@@ -1,4 +1,4 @@
-"""Mandatory real integration tests (Tests A, B, C, and D) for Stage 3."""
+"""Mandatory real integration tests (Tests A, B, C, and D) for audio production."""
 
 from __future__ import annotations
 

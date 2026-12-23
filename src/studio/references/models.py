@@ -1,4 +1,4 @@
-"""Pydantic schemas for the Stage 4.3 Reference Library, Analysis Reports, & Style Profiles."""
+"""Pydantic schemas for the Reference Library, Analysis Reports, & Style Profiles."""
 
 from __future__ import annotations
 

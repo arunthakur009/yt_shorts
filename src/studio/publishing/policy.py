@@ -32,7 +32,7 @@ class PublishingRejectedError(Exception):
 
 
 class PublishingProviderNotConfiguredError(NotImplementedError):
-    """Raised when all policy gates pass but no Stage 2+ upload provider is supplied."""
+    """Raised when all policy gates pass but no upload provider is supplied."""
 
 
 class PublishingPolicy:
@@ -83,6 +83,8 @@ class PublishingPolicy:
             video_approval is None or video_approval.status != ApprovalStatus.APPROVED
         ):
             reasons.append("Explicit human approval for final_video is missing or invalidated.")
+        elif video_checksum and video_approval.artifact_checksum != video_checksum:
+            reasons.append("Approval for final_video was given for a different render.")
 
         # 2. Verify metadata approval & file existence
         metadata_file = project_dir / metadata_rel_path
@@ -104,6 +106,8 @@ class PublishingPolicy:
             metadata_approval is None or metadata_approval.status != ApprovalStatus.APPROVED
         ):
             reasons.append("Explicit human approval for metadata is missing or invalidated.")
+        elif metadata_checksum and metadata_approval.artifact_checksum != metadata_checksum:
+            reasons.append("Approval for metadata was given for different metadata.")
 
         # 3. Verify quality checks passed against the current video checksum
         qa_path = project_dir / QUALITY_REPORT_FILENAME
@@ -130,14 +134,35 @@ class PublishingPolicy:
                 "Publishing rejected:\n- " + "\n- ".join(reasons)
             )
 
-        # Enforce default private visibility when metadata uses default
-        if metadata_model.visibility != config.publishing.default_visibility and (
-            config.publishing.default_visibility == YouTubeVisibility.PRIVATE
-            and metadata_model.visibility != YouTubeVisibility.PRIVATE
-        ):
-            # Allow explicit visibility only if metadata explicitly approved with it;
-            # default remains private via schema default.
-            pass
+        # Enforce default private visibility and separate release/schedule approvals.
+        if metadata_model.visibility == YouTubeVisibility.PUBLIC:
+            pub_rec = ledger.latest_for_stage(ApprovalStage.PUBLIC_RELEASE)
+            if pub_rec is None or pub_rec.status != ApprovalStatus.APPROVED:
+                reasons.append(
+                    "Public visibility requires a separate active 'public_release' human approval."
+                )
+        elif metadata_model.visibility == YouTubeVisibility.UNLISTED:
+            unl_rec = ledger.latest_for_stage(ApprovalStage.UNLISTED_RELEASE)
+            if unl_rec is None or unl_rec.status != ApprovalStatus.APPROVED:
+                reasons.append(
+                    "Unlisted visibility requires a separate active 'unlisted_release' human approval."
+                )
+
+        if metadata_model.publish_at is not None:
+            if metadata_model.visibility != YouTubeVisibility.PRIVATE:
+                reasons.append(
+                    "Scheduled publication requires initial privacyStatus='private'."
+                )
+            sched_rec = ledger.latest_for_stage(ApprovalStage.SCHEDULED_PUBLICATION)
+            if sched_rec is None or sched_rec.status != ApprovalStatus.APPROVED:
+                reasons.append(
+                    "Scheduled publication requires a separate active 'scheduled_publication' human approval."
+                )
+
+        if reasons:
+            raise PublishingRejectedError(
+                "Publishing rejected:\n- " + "\n- ".join(reasons)
+            )
 
         return PublishRequest(
             project_id=config.project.id,
@@ -176,6 +201,6 @@ class PublishingService:
         )
         if self.provider is None:
             raise PublishingProviderNotConfiguredError(
-                "Publishing gates passed, but YouTube uploading is out of scope in Stage 1."
+                "Publishing gates passed, but no upload provider is configured. Upload the exported video manually."
             )
         return self.provider.publish(request)

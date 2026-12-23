@@ -1,4 +1,4 @@
-"""Creative brief schema for Stage 2+ research and script generation."""
+"""Creative brief schema for research and script generation."""
 
 from __future__ import annotations
 

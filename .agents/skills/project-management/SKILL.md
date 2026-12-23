@@ -21,4 +21,5 @@ Use this skill to manage project state reliably through the `studio` CLI and Pyt
 2. Never edit `project.yaml` status manually to skip stages. Use `LifecycleManager.transition()` so completion evidence is verified and `stage_history` is preserved.
 3. On stage failure, call `LifecycleManager.fail_stage(project_id=..., error_message=...)` to record the failed stage and diagnostic error.
 4. To recover, fix the underlying artifact issue and call `LifecycleManager.resume_project(project_id=...)`, which returns the project to the failed stage without losing prior history.
-5. Register produced files in `assets/asset_manifest.json` with SHA-256 checksums and exact byte sizes. If an approved video or metadata file changes, `ApprovalManager.reconcile_approvals()` automatically invalidates stale approvals.
+5. `review` is the normal end point: the user exports files from `renders/` and uploads them manually. The optional `studio youtube` add-on (`docs/youtube-upload.md`) is used only when the user asks for it, and its `approve`, `upload`, `publish`, and `schedule` confirmations are always the user's to give.
+6. Register produced files in `assets/asset_manifest.json` with SHA-256 checksums and exact byte sizes. If an approved video or metadata file changes, `ApprovalManager.reconcile_approvals()` automatically invalidates stale approvals.

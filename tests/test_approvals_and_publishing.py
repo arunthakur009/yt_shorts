@@ -116,7 +116,7 @@ def test_publishing_rejected_without_approvals_or_after_qa_failure(
     with pytest.raises(PublishingRejectedError, match="metadata"):
         service.publish_project(project_dir=pdir)
 
-    # Approve metadata too -> policy passes and Stage 1 hits ProviderNotConfiguredError
+    # Approve metadata too -> policy passes and the service hits ProviderNotConfiguredError
     manager.approve_artifact(
         project_dir=pdir,
         stage=ApprovalStage.METADATA,

@@ -1,4 +1,4 @@
-"""Stage 4 production planning and scene-to-renderer mapping."""
+"""Production planning and scene-to-renderer mapping."""
 
 from studio.intelligence.planning.engine import ProductionPlanner
 from studio.intelligence.planning.renderer_mapping import analyze_scene_requirements

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
@@ -99,3 +100,28 @@ def test_cli_create_from_prompt_and_prompt_file_and_inspect(
     (isolated_paths.projects_dir / pid1 / "project.yaml").unlink()
     val_fail = runner.invoke(app, ["validate", pid1, "--base-dir", base_arg])
     assert val_fail.exit_code != 0
+
+
+def test_shipped_example_package_commits_and_shows_claim_status(tmp_path: Path) -> None:
+    example = Path(__file__).resolve().parents[1] / "examples" / "mary-celeste"
+    base = ["--base-dir", str(tmp_path)]
+    env = {"STUDIO_TEMPLATES_DIR": str(StudioPaths.resolve().templates_dir)}
+    created = runner.invoke(
+        app, ["create", "The mystery of the Mary Celeste", "--duration", "17", "--json", *base], env=env
+    )
+    assert created.exit_code == 0, created.output
+    project_id = json.loads(created.output)["project_id"]
+
+    files = [
+        arg
+        for name in ("brief", "research", "script", "storyboard")
+        for arg in (f"--{name}-file", str(example / f"{name}.json"))
+    ]
+    committed = runner.invoke(app, ["creative", "commit", project_id, *files, *base], env=env)
+    assert committed.exit_code == 0, committed.output
+
+    shown = runner.invoke(app, ["inspect-creative", project_id, *base], env=env)
+    assert shown.exit_code == 0, shown.output
+    # Bracketed labels must not be swallowed as Rich markup.
+    for label in ("[src_01]", "[verified]", "[hook]"):
+        assert label in shown.output

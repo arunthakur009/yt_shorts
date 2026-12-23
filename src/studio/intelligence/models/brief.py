@@ -1,4 +1,4 @@
-"""Stage 4 Creative Brief schema for natural-language prompt interpretation."""
+"""Creative brief schema for natural-language prompt interpretation."""
 
 from __future__ import annotations
 
@@ -72,7 +72,7 @@ class CreativeBriefSpec(StrictModel):
         visual_motifs: list[str] | None = None,
         call_to_action: str | None = None,
     ) -> CreativeBrief:
-        """Convert to Stage 1 `studio.schemas.CreativeBrief` for `brief/creative_brief.json`."""
+        """Convert to `studio.schemas.CreativeBrief` for `brief/creative_brief.json`."""
         return CreativeBrief(
             project_id=self.project_id,
             title=self.project_title,

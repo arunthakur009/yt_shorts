@@ -1,4 +1,4 @@
-"""Unit tests for Stage 3 narration schemas, caching, subtitles, timeline, and approvals."""
+"""Unit tests for narration schemas, caching, subtitles, timeline, and approvals."""
 
 from __future__ import annotations
 

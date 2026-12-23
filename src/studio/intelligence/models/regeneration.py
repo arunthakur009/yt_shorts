@@ -1,4 +1,4 @@
-"""Schemas for Stage 4.2 deterministic regeneration plans and agent authoring contracts."""
+"""Schemas for deterministic regeneration plans and agent authoring contracts."""
 
 from __future__ import annotations
 
@@ -41,7 +41,7 @@ class RegenerationStep(StrictModel):
 
 
 class RegenerationPlan(StrictModel):
-    """Deterministic minimal regeneration plan derived from the Stage 4 dependency DAG."""
+    """Deterministic minimal regeneration plan derived from the creative dependency DAG."""
 
     project_id: str = Field(..., min_length=3)
     plan_id: str = Field(..., min_length=12)

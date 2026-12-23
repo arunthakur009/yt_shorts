@@ -1,4 +1,4 @@
-"""End-to-end tests for Stage 4 Creative Intelligence pipeline, CLI, & dependency invalidation."""
+"""End-to-end tests for the creative intelligence pipeline, CLI, & dependency invalidation."""
 
 from __future__ import annotations
 
@@ -35,7 +35,7 @@ T = TypeVar("T", bound=BaseModel)
 
 
 class _DeterministicPipelineLLM:
-    """Mock LLM serving valid Stage 4 structured outputs keyed by stage metadata."""
+    """Mock LLM serving valid structured outputs keyed by stage metadata."""
 
     def __init__(self, target_duration: int = 20) -> None:
         self.target_duration = target_duration
@@ -252,18 +252,18 @@ def test_end_to_end_create_from_prompt_compatibility_and_invalidation(
     ):
         assert (project_dir / rel).is_file(), f"Missing {rel}"
 
-    # Verify compatibility with Stage 2 Storyboard + TimelineCalculator & Stage 3 NarrationScript
-    stage2_sb = Storyboard.model_validate(
+    # Verify compatibility with Storyboard + TimelineCalculator & NarrationScript
+    render_sb = Storyboard.model_validate(
         json.loads((project_dir / "storyboard" / "storyboard.json").read_text(encoding="utf-8"))
     )
     TimelineCalculator.build(
-        stage2_sb,
+        render_sb,
         VideoConfig(target_duration=20, minimum_duration=10, maximum_duration=60, fps=24),
     )
-    stage3_ns = NarrationScript.model_validate(
+    narration = NarrationScript.model_validate(
         json.loads((project_dir / "audio" / "narration_script.json").read_text(encoding="utf-8"))
     )
-    assert [seg.id for seg in stage3_ns.segments] == ["seg_hook", "seg_end"]
+    assert [seg.id for seg in narration.segments] == ["seg_hook", "seg_end"]
 
     # Passes project-level validation
     validation = engine.validate_project(result.project_id)
@@ -312,7 +312,7 @@ def test_cli_creative_commands_and_doctor(
     monkeypatch.setenv("STUDIO_TEMPLATES_DIR", str(Path(__file__).resolve().parents[1] / "templates"))
     runner = CliRunner()
 
-    # Doctor checks Stage 4 package & env status cleanly without exposing secret values
+    # Doctor checks package & env status cleanly without exposing secret values
     monkeypatch.setenv("OPENROUTER_API_KEY", "sk-or-secret-xyz")
     monkeypatch.setenv("TAVILY_API_KEY", "tvly-secret-xyz")
     doc_res = runner.invoke(app, ["doctor", "--base-dir", str(tmp_path)])

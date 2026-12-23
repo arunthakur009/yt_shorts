@@ -465,7 +465,7 @@ class ReferenceLibrary:
             )
         if len(set(audio_presences)) > 1:
             conflicts.append(
-                "Audio-stream presence differs across references; studio preserves Stage 3 narration + ducked music."
+                "Audio-stream presence differs across references; studio preserves its own narration + ducked music."
             )
 
         avg_shot_s = round(sum(shot_averages) / len(shot_averages), 2) if shot_averages else 3.0
@@ -490,7 +490,7 @@ class ReferenceLibrary:
             "hook_and_reveal_strategy": "Immediate 0-3s hook leading to evidence-backed reveal.",
             "editing_rhythm": f"Steady beat progression (~{avg_shot_s:.2f}s average shot cadence).",
             "production_constraints": [
-                "Use only supported Stage 2 scene types and deterministic animations.",
+                "Use only supported scene types and deterministic animations.",
                 "Never copy reference footage, dialogue, branding, or scene order verbatim.",
             ],
             "selected_characteristics": [c[:140] for c in observations[:8]],

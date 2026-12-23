@@ -12,10 +12,13 @@ from studio.schemas.common import StrictModel
 
 
 class ApprovalStage(str, Enum):
-    """Artifacts requiring explicit human approval prior to publishing."""
+    """Artifacts and release actions requiring explicit human approval."""
 
     FINAL_VIDEO = "final_video"
     METADATA = "metadata"
+    PUBLIC_RELEASE = "public_release"
+    UNLISTED_RELEASE = "unlisted_release"
+    SCHEDULED_PUBLICATION = "scheduled_publication"
 
 
 class ApprovalStatus(str, Enum):
@@ -27,7 +30,7 @@ class ApprovalStatus(str, Enum):
 
 
 class ApprovalRecord(StrictModel):
-    """Checksum-bound human approval record for a project artifact."""
+    """Checksum-bound human approval record for a project artifact or release action."""
 
     approval_id: str = Field(..., min_length=1)
     project_id: str = Field(..., min_length=3)
@@ -39,6 +42,10 @@ class ApprovalRecord(StrictModel):
     approved_by: str = Field(default="human_reviewer", min_length=1)
     status: ApprovalStatus = ApprovalStatus.APPROVED
     notes: str | None = None
+    target_channel_id: str | None = None
+    target_video_id: str | None = None
+    target_visibility: str | None = None
+    scheduled_publish_at: datetime | None = None
     invalidated_at: datetime | None = None
     invalidation_reason: str | None = None
 

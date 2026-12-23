@@ -23,7 +23,7 @@ class PlannedAssetItem(StrictModel):
 
 
 class PlannedMusicRequirement(StrictModel):
-    """Music mood, pacing, and ducking requirements for Stage 3 mixing."""
+    """Music mood, pacing, and ducking requirements for audio mixing."""
 
     required: bool = True
     mood: str = Field(..., min_length=1)

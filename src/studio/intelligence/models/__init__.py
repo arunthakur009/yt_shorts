@@ -1,4 +1,4 @@
-"""Public exports for Stage 4 Creative Intelligence Pydantic models."""
+"""Public exports for creative intelligence Pydantic models."""
 
 from studio.intelligence.models.brief import CreativeBriefSpec
 from studio.intelligence.models.production import (

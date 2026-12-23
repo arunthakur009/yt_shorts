@@ -150,7 +150,7 @@ def detect_hyperframes_runtime(
 
 
 class HyperFramesRenderer:
-    """HyperFrames implementation of the Stage 1 Renderer protocol."""
+    """HyperFrames implementation of the Renderer protocol."""
 
     def __init__(
         self,

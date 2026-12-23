@@ -88,4 +88,4 @@ studio create-from-prompt "Create a mysterious documentary Short about unexplain
 
 ## Skill Portability Note
 
-This repository uses `.agents/skills/<skill-name>/SKILL.md` (YAML frontmatter + Markdown), verified in Antigravity workspace discovery and readable directly by other shell-capable coding agents via standard file reads and CLI execution.
+This repository uses `.agents/skills/<skill-name>/SKILL.md` (YAML frontmatter + Markdown), readable by any coding agent that can read files and run shell commands.

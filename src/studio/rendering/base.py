@@ -47,7 +47,7 @@ class RenderResult:
 
 @runtime_checkable
 class Renderer(Protocol):
-    """Protocol for code-driven or hybrid rendering backends (Stage 2+)."""
+    """Protocol for code-driven or hybrid rendering backends."""
 
     @property
     def name(self) -> str:

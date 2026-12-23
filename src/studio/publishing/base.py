@@ -9,7 +9,7 @@ from studio.schemas import PublishRequest, PublishResult
 
 @runtime_checkable
 class YouTubePublishingProvider(Protocol):
-    """Protocol for YouTube upload providers (implemented in later stages)."""
+    """Protocol for YouTube upload providers."""
 
     def publish(self, request: PublishRequest) -> PublishResult:
         """Upload an approved Short and metadata to YouTube."""

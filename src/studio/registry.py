@@ -56,6 +56,48 @@ MIGRATIONS: tuple[tuple[int, str, tuple[str, ...]], ...] = (
             """,
         ),
     ),
+    (
+        2,
+        "youtube_publications_history",
+        (
+            """
+            CREATE TABLE IF NOT EXISTS youtube_publications (
+                attempt_id TEXT PRIMARY KEY,
+                project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+                render_version TEXT NOT NULL,
+                video_path TEXT NOT NULL,
+                video_checksum TEXT NOT NULL,
+                metadata_checksum TEXT NOT NULL,
+                metadata_snapshot TEXT NOT NULL,
+                channel_id TEXT,
+                channel_title TEXT,
+                youtube_video_id TEXT,
+                youtube_url TEXT,
+                privacy_status TEXT NOT NULL,
+                upload_state TEXT NOT NULL,
+                session_uri TEXT,
+                bytes_uploaded INTEGER NOT NULL DEFAULT 0,
+                total_bytes INTEGER NOT NULL DEFAULT 0,
+                verification_state TEXT NOT NULL DEFAULT 'pending',
+                scheduled_publish_at TEXT,
+                approval_ids_json TEXT NOT NULL DEFAULT '[]',
+                retry_count INTEGER NOT NULL DEFAULT 0,
+                error_message TEXT,
+                started_at TEXT NOT NULL,
+                completed_at TEXT,
+                updated_at TEXT NOT NULL
+            )
+            """,
+            """
+            CREATE INDEX IF NOT EXISTS idx_youtube_publications_project
+            ON youtube_publications (project_id, started_at)
+            """,
+            """
+            CREATE INDEX IF NOT EXISTS idx_youtube_publications_checksum
+            ON youtube_publications (project_id, video_checksum)
+            """,
+        ),
+    ),
 )
 
 
@@ -523,3 +565,95 @@ class ProjectRegistry:
             (manifest.project_id,),
         ).fetchone()
         return ProjectRecord.from_row(row)
+
+    def record_youtube_publication(self, row_data: dict[str, object]) -> None:
+        """Insert a new YouTube publication attempt record transactionally."""
+        self.initialize()
+        # Rows hold resumable session URIs, which are write-capable secrets.
+        self.db_path.chmod(0o600)
+        with self._transaction() as conn:
+            conn.execute(
+                """
+                INSERT INTO youtube_publications (
+                    attempt_id, project_id, render_version, video_path, video_checksum,
+                    metadata_checksum, metadata_snapshot, channel_id, channel_title,
+                    youtube_video_id, youtube_url, privacy_status, upload_state,
+                    session_uri, bytes_uploaded, total_bytes, verification_state,
+                    scheduled_publish_at, approval_ids_json, retry_count,
+                    error_message, started_at, completed_at, updated_at
+                ) VALUES (
+                    :attempt_id, :project_id, :render_version, :video_path, :video_checksum,
+                    :metadata_checksum, :metadata_snapshot, :channel_id, :channel_title,
+                    :youtube_video_id, :youtube_url, :privacy_status, :upload_state,
+                    :session_uri, :bytes_uploaded, :total_bytes, :verification_state,
+                    :scheduled_publish_at, :approval_ids_json, :retry_count,
+                    :error_message, :started_at, :completed_at, :updated_at
+                )
+                """,
+                row_data,
+            )
+
+    def update_youtube_publication(
+        self, attempt_id: str, updates: dict[str, object]
+    ) -> None:
+        """Update columns on an existing YouTube publication attempt record."""
+        if not updates:
+            return
+        allowed = {
+            "channel_id",
+            "channel_title",
+            "youtube_video_id",
+            "youtube_url",
+            "privacy_status",
+            "upload_state",
+            "session_uri",
+            "bytes_uploaded",
+            "total_bytes",
+            "verification_state",
+            "scheduled_publish_at",
+            "approval_ids_json",
+            "retry_count",
+            "error_message",
+            "completed_at",
+            "updated_at",
+            "metadata_snapshot",
+            "metadata_checksum",
+        }
+        bad_cols = set(updates) - allowed
+        if bad_cols:
+            raise RegistryError(f"Unsupported publication update columns: {sorted(bad_cols)}")
+        self.initialize()
+        set_clause = ", ".join(f"{col} = :{col}" for col in updates)
+        params = dict(updates)
+        params["attempt_id"] = attempt_id
+        with self._transaction() as conn:
+            cursor = conn.execute(
+                f"UPDATE youtube_publications SET {set_clause} WHERE attempt_id = :attempt_id",
+                params,
+            )
+            if cursor.rowcount == 0:
+                raise RegistryError(f"YouTube publication attempt '{attempt_id}' not found.")
+
+    def list_youtube_publications(self, project_id: str) -> list[dict[str, object]]:
+        """Return all YouTube publication attempts for a project ordered oldest-first."""
+        self.initialize()
+        with self._transaction() as conn:
+            rows = conn.execute(
+                """
+                SELECT * FROM youtube_publications
+                WHERE project_id = ?
+                ORDER BY started_at ASC, rowid ASC
+                """,
+                (project_id,),
+            ).fetchall()
+            return [dict(row) for row in rows]
+
+    def get_youtube_publication(self, attempt_id: str) -> dict[str, object] | None:
+        """Return one YouTube publication attempt row or None."""
+        self.initialize()
+        with self._transaction() as conn:
+            row = conn.execute(
+                "SELECT * FROM youtube_publications WHERE attempt_id = ?",
+                (attempt_id,),
+            ).fetchone()
+            return dict(row) if row is not None else None

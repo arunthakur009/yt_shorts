@@ -2,12 +2,22 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 from enum import Enum
 
-from pydantic import Field
+from pydantic import Field, field_validator
 
 from studio.schemas.common import StrictModel
+
+
+def compute_youtube_tags_length(tags: list[str]) -> int:
+    """Calculate total character length of YouTube tags per Data API v3 rules."""
+    total = 0
+    for idx, tag in enumerate(tags):
+        if idx > 0:
+            total += 1  # comma separator
+        total += (len(tag) + 2) if " " in tag else len(tag)
+    return total
 
 
 class PublishingMode(str, Enum):
@@ -43,6 +53,52 @@ class YouTubeMetadata(StrictModel):
     category_id: str = Field(default="27", min_length=1)
     visibility: YouTubeVisibility = YouTubeVisibility.PRIVATE
     made_for_kids: bool = False
+    thumbnail_path: str | None = None
+    playlist_id: str | None = None
+    publish_at: datetime | None = None
+
+    @field_validator("title")
+    @classmethod
+    def validate_title_chars(cls, value: str) -> str:
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("YouTube title cannot be empty or whitespace.")
+        if "<" in value or ">" in value:
+            raise ValueError("YouTube title cannot contain '<' or '>' characters.")
+        return value
+
+    @field_validator("description")
+    @classmethod
+    def validate_description_bytes_and_chars(cls, value: str) -> str:
+        if "<" in value or ">" in value:
+            raise ValueError("YouTube description cannot contain '<' or '>' characters.")
+        if len(value.encode("utf-8")) > 5000:
+            raise ValueError("YouTube description exceeds the 5,000-byte API limit.")
+        return value
+
+    @field_validator("tags")
+    @classmethod
+    def validate_tags_limits(cls, value: list[str]) -> list[str]:
+        cleaned = [tag.strip() for tag in value if tag.strip()]
+        for tag in cleaned:
+            if "<" in tag or ">" in tag:
+                raise ValueError(f"YouTube tag cannot contain '<' or '>': {tag!r}")
+            if len(tag) > 100:
+                raise ValueError(f"Single YouTube tag exceeds 100 characters: {tag!r}")
+        if compute_youtube_tags_length(cleaned) > 500:
+            raise ValueError(
+                "Combined YouTube tags length exceeds the 500-character API limit."
+            )
+        return cleaned
+
+    @field_validator("publish_at")
+    @classmethod
+    def validate_publish_at_timezone(cls, value: datetime | None) -> datetime | None:
+        if value is not None and value.tzinfo is None:
+            raise ValueError("publish_at timestamp must include an explicit timezone (e.g. UTC 'Z' or offset).")
+        if value is not None and value.tzinfo is not None:
+            return value.astimezone(timezone.utc)
+        return value
 
 
 class PublishRequest(StrictModel):

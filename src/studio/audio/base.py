@@ -1,4 +1,4 @@
-"""Shared exceptions and constants for the Stage 3 audio & narration subsystem."""
+"""Shared exceptions and constants for the audio & narration subsystem."""
 
 from __future__ import annotations
 

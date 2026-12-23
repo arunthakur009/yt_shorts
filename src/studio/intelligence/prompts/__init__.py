@@ -1,4 +1,4 @@
-"""Versioned prompt template loader for Stage 4 intelligence stages."""
+"""Versioned prompt template loader for the creative pipeline."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ PROMPTS_DIR = Path(__file__).resolve().parent
 
 
 def load_prompt_template(name: str) -> str:
-    """Load a Stage 4 system prompt markdown template by stage name."""
+    """Load a system prompt markdown template by pipeline step name."""
     path = PROMPTS_DIR / f"{name}.md"
     if not path.is_file():
         raise FileNotFoundError(f"Prompt template '{name}' not found at {path}.")

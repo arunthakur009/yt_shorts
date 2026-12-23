@@ -1,4 +1,4 @@
-"""Storyboard intelligence models convertible directly to Stage 2 Storyboard."""
+"""Storyboard intelligence models convertible directly to the renderable Storyboard."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ from studio.schemas import (
 
 
 class PlannedSceneDetail(StrictModel):
-    """Rich scene planning definition compatible with Stage 2 `SceneSpec`."""
+    """Rich scene planning definition compatible with `SceneSpec`."""
 
     scene_id: str = Field(..., min_length=1)
     order: int = Field(..., ge=1)
@@ -49,7 +49,7 @@ class PlannedSceneDetail(StrictModel):
 
 
 class CreativeStoryboardPlan(StrictModel):
-    """Complete storyboard plan convertible directly to Stage 2 `Storyboard`."""
+    """Complete storyboard plan convertible directly to `Storyboard`."""
 
     project_id: str = Field(..., min_length=3)
     title: str = Field(..., min_length=1)
@@ -64,12 +64,12 @@ class CreativeStoryboardPlan(StrictModel):
 
     @model_validator(mode="after")
     def _validate_timeline(self) -> "CreativeStoryboardPlan":
-        # Reuse Stage 2 Storyboard validation directly to guarantee 100% compatibility
-        self.to_stage2_storyboard()
+        # Reuse Storyboard validation directly to guarantee 100% compatibility
+        self.to_storyboard()
         return self
 
-    def to_stage2_storyboard(self) -> Storyboard:
-        """Convert to Stage 2 `studio.schemas.Storyboard`."""
+    def to_storyboard(self) -> Storyboard:
+        """Convert to `studio.schemas.Storyboard`."""
         return Storyboard(
             project_id=self.project_id,
             fps=self.fps,

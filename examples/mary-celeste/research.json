@@ -1,0 +1,47 @@
+{
+  "project_id": "mary-celeste",
+  "research_question": "What is firmly known about the Mary Celeste when she was found?",
+  "sources": [
+    {
+      "source_id": "src_01",
+      "url": "https://en.wikipedia.org/wiki/Mary_Celeste",
+      "title": "Mary Celeste",
+      "domain": "en.wikipedia.org",
+      "provider": "manual",
+      "summary": "Found adrift off the Azores on December 4, 1872: seaworthy, lifeboat missing, cargo intact. Ten people had been aboard."
+    }
+  ],
+  "claims": [
+    {
+      "claim_id": "claim_01",
+      "statement": "The Mary Celeste was found adrift in the Atlantic off the Azores in December 1872.",
+      "status": "verified",
+      "supporting_source_ids": [
+        "src_01"
+      ],
+      "confidence": 0.9
+    },
+    {
+      "claim_id": "claim_02",
+      "statement": "She was still seaworthy and her cargo of alcohol was intact.",
+      "status": "verified",
+      "supporting_source_ids": [
+        "src_01"
+      ],
+      "confidence": 0.9
+    },
+    {
+      "claim_id": "claim_03",
+      "statement": "The lifeboat was missing, and the captain, his wife and daughter, and seven crew members were never seen again.",
+      "status": "verified",
+      "supporting_source_ids": [
+        "src_01"
+      ],
+      "confidence": 0.9
+    }
+  ],
+  "unresolved_uncertainties": [
+    "Why the ship was abandoned has never been established."
+  ],
+  "summary": "The ship was sound and provisioned; the lifeboat and all ten people were gone. The cause remains unknown."
+}

@@ -1,4 +1,4 @@
-"""Unit and end-to-end CLI tests for Stage 4.2 dependency-aware regeneration & contracts."""
+"""Unit and end-to-end CLI tests for dependency-aware regeneration & contracts."""
 
 from __future__ import annotations
 
@@ -394,7 +394,7 @@ def test_cli_regeneration_workflow_exit_codes_and_e2e(
     assert r_not_found.exit_code == 5
     assert json.loads(r_not_found.stdout)["error_type"] == "project_not_found"
 
-    # Exit 1: plain Stage 1 project missing creative metadata
+    # Exit 1: plain project missing creative metadata
     c_plain = runner.invoke(
         app,
         ["create", "Stage one only prompt", "--json", "--base-dir", str(tmp_path)],

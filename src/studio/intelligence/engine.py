@@ -89,7 +89,7 @@ class CreativePipelineResult:
 
 @dataclass(frozen=True)
 class CreativeInspectionBundle:
-    """Read-only inspection view of Stage 4 artifacts and dependency staleness."""
+    """Read-only inspection view of creative artifacts and dependency staleness."""
 
     project_id: str
     brief: CreativeBriefSpec | None
@@ -156,7 +156,7 @@ class CreativeIntelligenceEngine:
         script: ScriptPlan,
         storyboard: CreativeStoryboardPlan,
     ) -> None:
-        """Write Stage 1-3 compatible files cleanly alongside creative/ artifacts."""
+        """Write canonical production files alongside creative/ artifacts."""
         key_facts = [c.statement for c in research.claims[:6]]
         core_brief = brief.to_core_brief(
             hook=script.hook,
@@ -169,7 +169,7 @@ class CreativeIntelligenceEngine:
             core_brief.model_dump_json(indent=2) + "\n",
         )
 
-        # Human-readable research report for Stage 1-3 lifecycle evidence
+        # Human-readable research report used as lifecycle evidence
         src_lines = [
             f"- [{s.source_id}] {s.title} ({s.url})"
             for s in research.sources
@@ -187,7 +187,7 @@ class CreativeIntelligenceEngine:
         )
         _atomic_write_text(project_dir / "research" / "research_report.md", research_md)
 
-        # Human-readable script + Stage 3 NarrationScript JSON
+        # Human-readable script + NarrationScript JSON
         seg_lines = [
             f"### {seg.id} ({seg.role}, ~{seg.estimated_duration_seconds:.2f}s)\n{seg.text}\n"
             for seg in script.segments
@@ -204,10 +204,10 @@ class CreativeIntelligenceEngine:
             script.to_narration_script().model_dump_json(indent=2) + "\n",
         )
 
-        # Stage 2 Storyboard JSON
+        # Renderable Storyboard JSON
         _atomic_write_text(
             project_dir / "storyboard" / "storyboard.json",
-            storyboard.to_stage2_storyboard().model_dump_json(indent=2) + "\n",
+            storyboard.to_storyboard().model_dump_json(indent=2) + "\n",
         )
 
         # Sync project.yaml title/duration/style/renderer without altering original_prompt
@@ -310,7 +310,7 @@ class CreativeIntelligenceEngine:
         advance_lifecycle: bool,
         lifecycle_notes: tuple[str, str, str],
     ) -> CreativePipelineResult:
-        """Atomically persist all Stage 4 + canonical files, metadata, & advance to human review."""
+        """Atomically persist all creative + canonical files, metadata, & advance to human review."""
         existing_meta = self.load_metadata(project_dir, project_id)
         prev_versions = {
             k: v.version for k, v in (existing_meta.artifacts.items() if existing_meta else {})
@@ -599,7 +599,7 @@ class CreativeIntelligenceEngine:
         tts_speed: float = 1.05,
         advance_lifecycle: bool = True,
     ) -> CreativePipelineResult:
-        """Execute the full Stage 4 creative planning pipeline and stop at human review."""
+        """Execute the full creative planning pipeline and stop at human review."""
         if (
             self.llm_provider is None
             or self.brief_interpreter is None
@@ -664,9 +664,9 @@ class CreativeIntelligenceEngine:
             },
             advance_lifecycle=advance_lifecycle,
             lifecycle_notes=(
-                "Stage 4 creative brief interpreted.",
-                "Stage 4 evidence-backed research completed.",
-                "Stage 4 script, storyboard, and production plan ready for human review.",
+                "Creative brief interpreted.",
+                "Evidence-backed research completed.",
+                "Script, storyboard, and production plan ready for human review.",
             ),
         )
 
@@ -714,7 +714,7 @@ class CreativeIntelligenceEngine:
         return updated
 
     def inspect_bundle(self, *, project_dir: Path, project_id: str) -> CreativeInspectionBundle:
-        """Load all Stage 4 creative artifacts and refresh dependency staleness state."""
+        """Load all creative artifacts and refresh dependency staleness state."""
         meta = self.check_dependencies(project_dir=project_dir, project_id=project_id)
 
         def _load_opt(rel: str, cls: type[Any]) -> Any:
@@ -813,7 +813,7 @@ class CreativeIntelligenceEngine:
                 new_inputs[artifact] = new_sha
                 artifacts[art_name] = art_rec.model_copy(update={"input_checksums": new_inputs})
 
-        # Sync canonical Stage 1-3 downstream files if brief/script/storyboard revised
+        # Sync canonical downstream files if brief/script/storyboard revised
         if artifact == "brief":
             cfg_path = project_dir / PROJECT_CONFIG_FILENAME
             if cfg_path.is_file():
@@ -843,7 +843,7 @@ class CreativeIntelligenceEngine:
         elif artifact == "storyboard":
             _atomic_write_text(
                 project_dir / "storyboard" / "storyboard.json",
-                model_obj.to_stage2_storyboard().model_dump_json(indent=2) + "\n",
+                model_obj.to_storyboard().model_dump_json(indent=2) + "\n",
             )
 
         updated_meta = meta.model_copy(update={"artifacts": artifacts, "updated_at": utc_now()})

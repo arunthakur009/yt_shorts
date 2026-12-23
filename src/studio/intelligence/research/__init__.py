@@ -1,4 +1,4 @@
-"""Stage 4 web research, deduplication, and citation verification subsystem."""
+"""Web research, deduplication, and citation verification subsystem."""
 
 from studio.intelligence.research.engine import ResearchEngine
 from studio.intelligence.research.evidence import (

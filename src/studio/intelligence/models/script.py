@@ -1,4 +1,4 @@
-"""Scriptwriting plan schemas compatible with Stage 3 NarrationScript."""
+"""Scriptwriting plan schemas compatible with NarrationScript."""
 
 from __future__ import annotations
 
@@ -46,7 +46,7 @@ class ScriptSegmentPlan(StrictModel):
 
 
 class ScriptPlan(StrictModel):
-    """Structured script plan convertible directly to Stage 3 NarrationScript."""
+    """Structured script plan convertible directly to NarrationScript."""
 
     project_id: str = Field(..., min_length=3)
     script_id: str = Field(default="main_narration", min_length=1)
@@ -71,7 +71,7 @@ class ScriptPlan(StrictModel):
         return self
 
     def to_narration_script(self) -> NarrationScript:
-        """Convert to Stage 3 `NarrationScript` without modification."""
+        """Convert to `NarrationScript` without modification."""
         return NarrationScript(
             script_id=self.script_id,
             language=self.language,

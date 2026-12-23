@@ -1,4 +1,4 @@
-"""Stage 4.3 Reference Video Intelligence & Production Style Extraction subsystem."""
+"""Reference video analysis and production style extraction."""
 
 from studio.references.analyzer import (
     build_deterministic_analysis,

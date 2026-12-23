@@ -28,7 +28,7 @@ class QualityAuditRequest:
 
 @runtime_checkable
 class QualityAuditor(Protocol):
-    """Protocol for automated video/audio/caption quality auditors (Stage 2+)."""
+    """Protocol for automated video/audio/caption quality auditors."""
 
     def audit(self, request: QualityAuditRequest) -> QualityReport:
         """Run quality checks against a rendered Short and return a QualityReport."""

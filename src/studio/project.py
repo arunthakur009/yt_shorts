@@ -1186,7 +1186,7 @@ class ProjectEngine:
         tts_speed: float = 1.05,
         template: str | None = "cinematic",
     ) -> CreativePipelineResult:
-        """Create a project and run Stage 4 intelligence from a single prompt, stopping for review."""
+        """Create a project and run creative planning from a single prompt, stopping for review."""
         if not prompt or not prompt.strip():
             raise ProjectEngineError("Prompt cannot be empty.")
 
@@ -1255,7 +1255,7 @@ class ProjectEngine:
             raise ProjectEngineError(f"Creative generation failed for '{record.id}': {exc}") from exc
 
     def inspect_creative(self, project_id: str) -> CreativeInspectionBundle:
-        """Load Stage 4 creative artifacts and refresh dependency staleness state."""
+        """Load creative artifacts and refresh dependency staleness state."""
         record = self.registry.get_project(project_id)
         intel = CreativeIntelligenceEngine()
         try:
@@ -1280,7 +1280,7 @@ class ProjectEngine:
         updates: dict[str, Any] | None = None,
         new_payload: Any | None = None,
     ) -> GenerationMetadata:
-        """Revise a Stage 4 creative artifact, archive old version, & invalidate dependents."""
+        """Revise a creative artifact, archive old version, & invalidate dependents."""
         record = self.registry.get_project(project_id)
         intel = CreativeIntelligenceEngine()
         try:
@@ -1625,7 +1625,7 @@ class ProjectEngine:
             manifest.model_copy(update={"artifacts": artifacts, "updated_at": utc_now()}),
         )
 
-        # If Stage 4 creative artifacts exist, link brief & selectively invalidate without touching research!
+        # If creative artifacts exist, link brief & selectively invalidate without touching research!
         brief_path = record.project_dir / BRIEF_JSON_REL
         if brief_path.is_file():
             self.revise_creative(

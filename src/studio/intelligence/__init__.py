@@ -1,4 +1,4 @@
-"""Stage 4 Creative Intelligence Engine: brief, research, script, storyboard, and planning."""
+"""Creative intelligence engine: brief, research, script, storyboard, and planning."""
 
 from studio.intelligence.brief import BriefInterpreter
 from studio.intelligence.engine import (

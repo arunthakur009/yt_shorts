@@ -1,0 +1,18 @@
+{
+  "project_id": "mary-celeste",
+  "project_title": "The Ship With No Crew",
+  "original_prompt": "The mystery of the Mary Celeste, the ship found sailing without her crew",
+  "topic": "The abandonment of the Mary Celeste in 1872",
+  "target_duration_seconds": 17,
+  "fps": 30,
+  "tone": "Calm, factual, mysterious",
+  "visual_style": "documentary",
+  "renderer_preference": "code_driven",
+  "narrative_objective": "Contrast a sound, well-stocked ship with the complete disappearance of everyone aboard.",
+  "visual_direction": "Deep navy backgrounds, warm lantern-gold accents, restrained typography.",
+  "research_requirements": [
+    "Date and place of discovery",
+    "Condition of the ship and cargo",
+    "Number of people aboard"
+  ]
+}

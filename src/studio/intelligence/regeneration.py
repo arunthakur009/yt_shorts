@@ -96,12 +96,12 @@ _VALIDATION_RULES: dict[ArtifactName, list[str]] = {
     ],
     "script": [
         "Must stay within voice-calibrated WordBudget (no silent truncation allowed).",
-        "Unique segment IDs convertible to Stage 3 NarrationScript.",
+        "Unique segment IDs convertible to NarrationScript.",
     ],
     "storyboard": [
         "Sequential order, unique scene_ids, contiguous start_times summing to target duration.",
         "Every script scene_id reference must exist; asset_refs must stay inside project_dir.",
-        "Must validate against Stage 2 Storyboard and TimelineCalculator.",
+        "Must validate against Storyboard and TimelineCalculator.",
     ],
     "production_plan": [
         "Must match brief renderer_preference, dimensions, fps, and storyboard scene_renderer_map.",
@@ -111,7 +111,7 @@ _VALIDATION_RULES: dict[ArtifactName, list[str]] = {
 
 
 class RegenerationError(Exception):
-    """Base error for Stage 4.2 regeneration planning and coordination."""
+    """Base error for regeneration planning and coordination."""
 
 
 class MissingCreativeMetadataError(RegenerationError):
@@ -871,7 +871,7 @@ class RegenerationCoordinator:
                         }
                     )
 
-            # Update canonical Stage 1-3 files only when relevant artifacts changed and prerequisites exist
+            # Update canonical production files only when relevant artifacts changed and prerequisites exist
             if all(n in effective_models for n in ("brief", "research", "script", "storyboard")) and any(
                 n in committed_set for n in ("brief", "research", "script", "storyboard")
             ):
@@ -892,7 +892,7 @@ class RegenerationCoordinator:
                 if "storyboard" in committed_set and "storyboard" in effective_models:
                     _atomic_write_text(
                         project_dir / "storyboard" / "storyboard.json",
-                        effective_models["storyboard"].to_stage2_storyboard().model_dump_json(indent=2)
+                        effective_models["storyboard"].to_storyboard().model_dump_json(indent=2)
                         + "\n",
                     )
 

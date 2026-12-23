@@ -1,4 +1,4 @@
-"""Public exports for Stage 3 audio, narration, timeline, and subtitle schemas."""
+"""Public exports for audio, narration, timeline, and subtitle schemas."""
 
 from studio.audio.models.audio import (
     AudioAssetEntry,

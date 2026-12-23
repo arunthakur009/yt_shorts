@@ -1,0 +1,176 @@
+{
+  "project_id": "mary-celeste",
+  "title": "The Ship With No Crew",
+  "fps": 30,
+  "total_duration": 17.0,
+  "renderer_preference": "code_driven",
+  "scenes": [
+    {
+      "scene_id": "scene_01",
+      "order": 1,
+      "scene_type": "title_card",
+      "title": "The Ship With No Crew",
+      "start_time": 0.0,
+      "duration": 4.6,
+      "segment_ids": [
+        "seg_01"
+      ],
+      "visual_description": "Title over a dark sea-toned gradient.",
+      "narration_text": "In December 1872, a ship was found drifting in the Atlantic.",
+      "background": {
+        "kind": "radial",
+        "primary_color": "#14233F",
+        "secondary_color": "#24406E",
+        "accent_color": "#E0B050"
+      },
+      "camera_motion": {
+        "motion_type": "zoom_in",
+        "intensity": 0.2
+      },
+      "transition_in": {
+        "type": "slide_up",
+        "duration": 0.4
+      },
+      "transition_out": {
+        "type": "none"
+      },
+      "renderer_preference": "code_driven",
+      "visual_spec": {
+        "eyebrow": "ATLANTIC OCEAN · 1872",
+        "subtitle": "Found drifting off the Azores"
+      },
+      "supporting_claim_ids": [
+        "claim_01"
+      ]
+    },
+    {
+      "scene_id": "scene_02",
+      "order": 2,
+      "scene_type": "text_scene",
+      "title": "Nothing Was Wrong",
+      "start_time": 4.6,
+      "duration": 4.2,
+      "segment_ids": [
+        "seg_02"
+      ],
+      "visual_description": "Large text establishing that the ship was sound.",
+      "narration_text": "The Mary Celeste was still seaworthy, her cargo intact.",
+      "background": {
+        "kind": "gradient",
+        "primary_color": "#14233F",
+        "secondary_color": "#24406E",
+        "accent_color": "#E0B050"
+      },
+      "camera_motion": {
+        "motion_type": "zoom_in",
+        "intensity": 0.2
+      },
+      "transition_in": {
+        "type": "slide_up",
+        "duration": 0.4
+      },
+      "transition_out": {
+        "type": "none"
+      },
+      "renderer_preference": "code_driven",
+      "visual_spec": {
+        "body": "The ship was seaworthy and her cargo was intact",
+        "highlights": [
+          "seaworthy",
+          "intact"
+        ]
+      },
+      "supporting_claim_ids": [
+        "claim_02"
+      ]
+    },
+    {
+      "scene_id": "scene_03",
+      "order": 3,
+      "scene_type": "diagram_scene",
+      "title": "What Was Missing",
+      "start_time": 8.8,
+      "duration": 4.7,
+      "segment_ids": [
+        "seg_03"
+      ],
+      "visual_description": "Three steps leading to the mystery.",
+      "narration_text": "But the lifeboat was gone, and so were all ten people aboard.",
+      "background": {
+        "kind": "grid",
+        "primary_color": "#14233F",
+        "secondary_color": "#24406E",
+        "accent_color": "#E0B050"
+      },
+      "camera_motion": {
+        "motion_type": "zoom_in",
+        "intensity": 0.2
+      },
+      "transition_in": {
+        "type": "slide_up",
+        "duration": 0.4
+      },
+      "transition_out": {
+        "type": "none"
+      },
+      "renderer_preference": "code_driven",
+      "visual_spec": {
+        "nodes": [
+          {
+            "id": "n1",
+            "label": "Ship: sound"
+          },
+          {
+            "id": "n2",
+            "label": "Lifeboat: gone"
+          },
+          {
+            "id": "n3",
+            "label": "Ten people: gone"
+          }
+        ]
+      },
+      "supporting_claim_ids": [
+        "claim_03"
+      ]
+    },
+    {
+      "scene_id": "scene_04",
+      "order": 4,
+      "scene_type": "title_card",
+      "title": "Never Seen Again",
+      "start_time": 13.5,
+      "duration": 3.5,
+      "segment_ids": [
+        "seg_04"
+      ],
+      "visual_description": "Quiet closing card.",
+      "narration_text": "They were never seen again.",
+      "background": {
+        "kind": "radial",
+        "primary_color": "#14233F",
+        "secondary_color": "#24406E",
+        "accent_color": "#E0B050"
+      },
+      "camera_motion": {
+        "motion_type": "zoom_in",
+        "intensity": 0.2
+      },
+      "transition_in": {
+        "type": "slide_up",
+        "duration": 0.4
+      },
+      "transition_out": {
+        "type": "none"
+      },
+      "renderer_preference": "code_driven",
+      "visual_spec": {
+        "eyebrow": "UNSOLVED",
+        "subtitle": "No one knows why they left"
+      },
+      "supporting_claim_ids": [
+        "claim_03"
+      ]
+    }
+  ]
+}

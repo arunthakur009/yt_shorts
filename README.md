@@ -1,301 +1,231 @@
 # Beyond the Unknown Studio
 
-**Beyond the Unknown Studio** is a prompt-driven, code-first YouTube Shorts production engine built in Python.
+A local, AI-assisted production studio for creating cinematic, research-driven historical videos and YouTube Shorts.
 
-- **Stage 1**: Agent-independent project foundation (`studio` CLI, strict Pydantic schemas, SQLite registry, lifecycle state machine, SHA-256-bound approvals).
-- **Stage 2 / 2.1**: Deterministic video rendering (`code_driven` Pillow + Three.js + FFmpeg, plus optional `hyperframes@0.10.63` HTML/CSS/GSAP/Three.js backend) and FFprobe QA.
-- **Stage 3**: Modular **Audio & Narration Engine** (Edge TTS primary provider, optional local CPU Kokoro ONNX provider, segment-level SHA-256 caching, SRT/WebVTT/JSON subtitles, project-local music/SFX library, FFmpeg audio mixing + ducking + loudnorm, `AudioQualityAuditor`, and `-c:v copy` audiovisual muxing).
-- **Stage 4 / 4.1**: **Coding-Agent-First Creative Intelligence Engine** supporting both **agent-assisted production** (`studio create` + `studio creative research/budget/commit` + `--json` outputs, requiring zero LLM API keys) and optional **standalone LLM production** (`studio create-from-prompt` with optional OpenRouter + Tavily/Brave search), complete with evidence verification, voice-timed budgets, Stage-2 storyboard validation, `ProductionPlanner`, artifact versioning, and selective dependency invalidation.
+You start with an idea. The Studio gives you a structured path from research to a finished vertical video: sourced claims, a timed script, a storyboard, synthesized narration, captions, a mixed soundtrack, and an MP4 that has passed technical checks. Everything runs from the `studio` command line and is stored as plain files on your machine.
 
----
+## What it does
 
-## Creative Intelligence Engine (Stage 4 / 4.1)
+- **Research and evidence tracking.** Search the web (optional), store sources, and tie each historical claim to them. Claims without a stored source are downgraded to unverified.
+- **Script timing.** Calculates how many words fit your duration for a given voice, and rejects scripts that run too long.
+- **Storyboards rendered from code.** Title cards, animated text, still images, diagrams, procedural animation, and 3D scenes, described in JSON.
+- **Narration and captions.** Edge TTS (online, no key) or Kokoro (local, CPU), with SRT, WebVTT, and JSON subtitles.
+- **Soundtrack mixing.** Your own music and sound effects, with ducking under narration and loudness normalization.
+- **Two rendering engines.** `code_driven` (Pillow, Three.js, FFmpeg) and `hyperframes` (HTML, GSAP, Three.js).
+- **Quality checks.** Resolution, frame rate, duration, codecs, black frames, silence, clipping, and loudness.
+- **Selective revision.** Change one part and see exactly which later parts need redoing.
+- **Reference analysis.** Measure the pacing and look of videos you supply, and use the findings to guide a project.
 
-Beyond the Unknown Studio separates three distinct roles:
-1. **Development Agent**: Builds, tests, and maintains the codebase.
-2. **Creative Production Operator (Coding-Agent-First)**: Drives the deterministic studio CLI (`--json` mode) to research topics, respect voice timing budgets, author validated `CreativeBriefSpec` / `ResearchReport` / `ScriptPlan` / `CreativeStoryboardPlan` JSON files, commit via `studio creative commit`, and stop at `storyboard` for human review—without needing `OPENROUTER_API_KEY`.
-3. **Independent Standalone Runtime**: Runs without any coding agent installed—via manual CLI workflows or optional OpenRouter execution (`studio create-from-prompt`).
+### Example uses
 
-```text
-User Prompt
-    │
-    ├──[Agent-Assisted (Default, Zero LLM API Key)]──▶ studio create --json
-    │       ──▶ studio creative research (Tavily/Brave)
-    │       ──▶ studio creative budget (WordBudget)
-    │       ──▶ Agent authors brief/research/script/storyboard JSON
-    │       ──▶ studio creative commit (verify, validate TimelineCalculator, ProductionPlanner)
-    │
-    └──[Standalone LLM Mode (Optional OpenRouter)]───▶ studio create-from-prompt
-    │
-    ▼
-Human Review Gate (Paused at lifecycle stage: storyboard)
-```
+- A 45-second Short on an unexplained disappearance, with every claim traceable to a source
+- An explainer of an ancient device, using diagrams and 3D scenes
+- A series with a consistent look, guided by a shared reference profile
 
-### Configuration (Optional External Providers)
-
-- **No LLM API key is required** when operating via a coding agent or authoring project artifacts manually.
-- Optional environment variables for external search or unattended LLM generation (never saved in project files or logs):
-
-```bash
-export OPENROUTER_API_KEY="sk-or-..."   # Optional: only for standalone 'studio create-from-prompt'
-export TAVILY_API_KEY="tvly-..."        # Optional web search provider (or BRAVE_API_KEY)
-```
-
-Pass `--no-research` when running standalone without search credentials. Check readiness anytime via `studio doctor` (or `studio doctor --json`).
-
-### Agent-Assisted CLI Workflow (Zero LLM API Key)
-
-```bash
-# 1. Initialize project cleanly
-studio create "Create a mysterious documentary Short about unexplained signals from space." --json
-
-# 2. Optional evidence gathering via configured web search provider
-studio creative research <project-id> --query "fast radio bursts unexplained space signals" --json
-
-# 3. Compute exact spoken-word timing budget for the chosen voice & duration
-studio creative budget <project-id> --duration 30 --voice en-US-AndrewNeural --json
-
-# 4. Deterministically verify research citations, script timings, Stage 2 storyboard & ProductionPlan
-studio creative commit <project-id> \
-  --brief-file brief.json --script-file script.json --storyboard-file storyboard.json \
-  [--research-file research.json] --operator coding_agent --json
-
-# 5. Inspect, revise selectively, & coordinate minimal dependency-aware regeneration
-studio inspect-creative <project-id> --json
-studio revise <project-id> --artifact brief --renderer code_driven --json
-studio creative plan <project-id> --json
-studio creative contract <project-id> production_plan --json
-studio creative regenerate <project-id> --auto-plan --json
-studio creative regenerate <project-id> --check-only --json
-studio validate <project-id> --json
-```
-
-`studio creative regenerate` uses deterministic exit codes: `0` (coherent/committed), `1` (missing metadata/internal error), `2` (validation failure), `3` (missing required drafts or pending stale work in `--check-only`), `4` (stale dependency conflict), `5` (project not found).
-
-### Standalone CLI Workflow (Optional OpenRouter Mode)
-
-```bash
-studio create-from-prompt "Create a mysterious documentary Short about unexplained signals from space." \
-  --duration 45 --style documentary --renderer hyperframes [--no-research] [--json]
-```
-
-- All Stage 4 JSON files and prior versions live under `projects/<id>/creative/` (`creative/history/` archives superseded revisions).
-- Editing `brief.renderer_preference` invalidates only `production_plan`; editing `visual_direction` invalidates `storyboard` + `production_plan` without regenerating research or script.
-- Skill portability note: `.agents/skills/<name>/SKILL.md` uses standard YAML-frontmatter Markdown verified with Antigravity discovery and readable directly by other shell-capable coding agents; no proprietary agent SDK is required by the Python package.
-- Current Stage 4.2/4.3 boundaries: AI image/music/video asset generation and YouTube publishing belong to later stages.
-
----
-
-## Reference Video Intelligence & Style Extraction (Stage 4.3)
-
-Reusable reference videos live in `references/` (`manifest.json`, `videos/`, `metadata/`, `extracted_frames/`, `transcripts/`, `analyses/`):
-
-```bash
-# 1. Register local reference clip(s) or URL metadata (never downloads remote URLs automatically)
-studio reference add /path/to/reference.mp4 --title "Cosmic Telemetry Pacing" --json
-
-# 2. Sample frames, build PNG contact sheet, detect scene cuts, & run FFprobe/Pillow analysis
-studio reference analyze <reference-id> --max-frames 6 --json
-
-# 3. Inspect JSON & Markdown reports cleanly
-studio reference report <reference-id> --json
-
-# 4. Attach to project & build a conflict-resolved ReferenceStyleProfile
-studio reference attach <project-id> <reference-id> --json
-studio reference profile <project-id> --json
-
-# 5. Regenerate ONLY affected creative artifacts (research stays fresh!)
-studio creative plan <project-id> --json
-studio creative contract <project-id> storyboard --json
-studio creative regenerate <project-id> --draft storyboard=sb.json --auto-plan --json
-```
-
-- Every characteristic explicitly separates **observations** (`measured_metadata`, `sampled_frames`, `scene_cut_detection`) from **interpretations** and maps techniques to existing studio capabilities (`title_card`, `text_scene`, `image_scene`, `procedural_scene`, `diagram_scene`, `three_scene`, `hyperframes`, `audio_engine`).
-- Reference source SHA-256 and analyzer/schema versions participate in dependency tracking: re-analyzing or changing an attached reference marks downstream `storyboard` and `production_plan` stale without invalidating `research`.
-
----
-
-## Audio Architecture
+## How it works
 
 ```text
-narration_script.json + storyboard.json
-        │
-        ▼
-TTSProvider (edge_tts | kokoro) + NarrationCache (SHA-256 keyed segments)
-        │
-        ├──▶ Timed Subtitles (subtitles.srt, subtitles.vtt, subtitles.json)
-        │
-        ▼
-AudioTimelineBuilder + AudioAssetManager (local music & SFX, provenance + SHA-256)
-        │
-        ▼
-FFmpegAudioMixer ──▶ 48 kHz stereo PCM WAV (audio/mix/final_mix.wav)
-        │                (adelay, fades, sidechaincompress ducking, loudnorm)
-        ▼
-AudioQualityAuditor ──▶ FFprobe + volumedetect + silencedetect + ebur128
-        │
-        ▼
-FFmpegComposer.mux_audio_video ──▶ renders/final_v1.mp4 (-c:v copy -c:a aac)
+ idea ─▶ brief ─▶ research ─▶ script ─▶ storyboard ─▶ production plan
+                                                           │  you review
+                                                           ▼
+ finished MP4 ◀─ quality checks ◀─ render ◀─ mix ◀─ narration + captions
 ```
 
----
+The Studio validates, times, renders, and checks. The creative writing comes from one of three places:
 
-## Dependencies & Provider Setup
+| Mode | Who writes the brief, script, and storyboard | Needs an LLM API key |
+|---|---|---|
+| Coding agent | An AI coding agent that runs `studio` commands for you | No |
+| By hand | You, as JSON files | No |
+| Standalone | An LLM through OpenRouter, with one command | Yes |
 
-### Core Python & System Dependencies
+## Requirements
 
-- Python `3.12.3` (`typer`, `pydantic`, `PyYAML`, `Pillow`, `edge-tts`, `pytest`)
-- FFmpeg `6.1.1` & FFprobe `6.1.1` on `PATH`
-- Node.js `v26.15.0` with pinned `hyperframes@0.10.63`, `gsap@3.15.1`, `three@0.174.0`, `playwright-core@1.49.1` under `src/studio/rendering/node/`
+| Tool | Needed for |
+|---|---|
+| Python 3.11+ | Everything |
+| FFmpeg and FFprobe | Audio, rendering, quality checks |
+| Node.js 22.19+ | 3D scenes (`three_scene`) and the `hyperframes` engine |
+| Chrome or Chromium | Same as Node.js |
+
+Python 3.12, FFmpeg 6.1, and Node.js 26 on Linux are the tested versions.
+
+## Installation
+
+Run these from the repository root. The Studio uses the repository folder as its workspace, so install it in editable mode (`-e`).
 
 ```bash
-uv venv --python /usr/bin/python3 .venv
+python3 -m venv .venv
 source .venv/bin/activate
-uv pip install -e ".[dev]"
+pip install -e .
+
+# Only for 3D scenes and the hyperframes engine
 PUPPETEER_SKIP_DOWNLOAD=1 npm install --prefix src/studio/rendering/node
-```
 
-### Edge TTS (Primary Provider)
-
-- Uses the Python `edge-tts` package (`>=7.0,<8.0`), requiring **no API key** and **no model downloads**.
-- **Important limitation**: `edge-tts` is an unofficial interface to Microsoft's online speech service, not an official commercial SLA API. Network outages or upstream service changes can interrupt synthesis; the studio never silently swaps your requested voice when synthesis fails.
-
-### Kokoro ONNX (Optional Local CPU Provider)
-
-- Keeps Edge TTS completely independent from Kokoro dependencies.
-- Install optional Kokoro packages and explicitly download & cache the CPU-friendly `int8` (or `fp32`) ONNX model + voices binary:
-
-```bash
-uv pip install -e ".[kokoro]"
-studio audio setup-kokoro --variant int8
-studio audio doctor
-```
-
-Model files cache under `~/.cache/beyond-the-unknown-studio/kokoro/` (override with `STUDIO_KOKORO_CACHE_DIR`). Kokoro loads the ONNX session once per synthesis run and executes on CPU without CUDA.
-
----
-
-## Voice Selection & Narration Script Format
-
-Inspect available voices:
-
-```bash
-studio audio voices --provider edge_tts --language en-US
-studio audio voices --provider kokoro
-```
-
-Author a narration script JSON (e.g., `narration.json`):
-
-```json
-{
-  "script_id": "main_narration",
-  "language": "en-US",
-  "provider": "edge_tts",
-  "voice": "en-US-AriaNeural",
-  "speed": 1.0,
-  "pitch": "+0Hz",
-  "volume": 1.0,
-  "segments": [
-    {
-      "id": "intro",
-      "scene_id": "scene_01",
-      "text": "Something strange happened in the Atlantic Ocean.",
-      "pause_after_ms": 300
-    },
-    {
-      "id": "reveal",
-      "scene_id": "scene_02",
-      "text": "A ship was discovered completely abandoned.",
-      "pause_after_ms": 500
-    }
-  ]
-}
-```
-
-- Every segment `id` must be unique; `scene_id` values are validated against `storyboard/storyboard.json` when present.
-- `NarrationCache` stores synthesized segment files under `projects/<id>/audio/narration/cache/` keyed by exact text, provider, voice, language, speed, pitch, volume, model version, and pronunciation overrides. Changing one segment regenerates only that segment without deleting previous versions.
-
----
-
-## Subtitle Generation
-
-Running `studio audio generate` outputs three UTF-8 subtitle artifacts under `projects/<id>/audio/subtitles/`:
-
-- `subtitles.srt` (SubRip)
-- `subtitles.vtt` (WebVTT)
-- `subtitles.json` (`SubtitleDocument` with style metadata & provenance)
-
-Modes (`--subtitle-mode`): `sentence`, `phrase` *(default)*, `word_highlight`.
-- With `edge_tts`, real `WordBoundary` timestamps from the service populate word timings (`timing_source: "provider_word_boundary"`).
-- With providers without word boundaries (such as `kokoro`), cues use measured segment audio durations (`timing_source: "measured_segment_duration"`) and never fabricate fake per-word timestamps.
-
----
-
-## Audio Assets, Music & SFX Mixing
-
-- Supported local formats: `.mp3`, `.wav`, `.flac`, `.m4a`, `.aac`.
-- Original audio files are never modified; `AudioAssetManager` copies local files into `projects/<id>/audio/assets/` and records SHA-256, source, licence, attribution, sample rate, and duration in `audio/audio_assets.json`.
-- Copyrighted audio is never downloaded automatically.
-- `FFmpegAudioMixer` builds `projects/<id>/audio/mix/final_mix.wav` (`48 kHz`, stereo `pcm_s16le`) with segment positioning, fade-in/out, optional looping, `sidechaincompress` music ducking during narration, and EBU R128 `loudnorm`.
-- Advanced per-scene SFX offsets and volume automation are configured in `projects/<id>/audio/mix_spec.json` (`AudioMixSpec`).
-
----
-
-## Audio QA & Audiovisual Rendering
-
-`AudioQualityAuditor` writes `projects/<id>/quality/audio_qa_report.json`, verifying file presence, `ffprobe` stream format (`48000 Hz`, `2` channels), duration tolerance, clipping (`volumedetect`), unintended long silence (`silencedetect`), and loudness (`ebur128`). Technical QA explicitly distinguishes technical encoding compliance from subjective voice naturalness.
-
-### CLI Workflow
-
-```bash
-# 1. Check audio & video environments
 studio doctor
-studio audio doctor
-
-# 2. Generate narration + subtitles
-studio audio generate <project-id> --script-file narration.json --subtitle-mode word_highlight
-
-# 3. Mix narration + optional local music & SFX
-studio audio mix <project-id> --music /path/to/music.wav --music-loop --music-volume 0.25
-
-# 4. Inspect audio manifest & QA report
-studio audio inspect <project-id>
-
-# 5. Render audiovisual vertical MP4 with either backend (-c:v copy + AAC 48kHz stereo)
-studio render <project-id> --renderer code_driven --with-audio
-studio render <project-id> --renderer hyperframes --with-audio
-
-# 6. Inspect final MP4 & QA
-studio inspect-render <project-id>
 ```
 
----
+`studio doctor` reports what is ready. Warnings about OpenRouter and web search are fine if you don't plan to use them.
 
-## Lifecycle & Approval Policies
+## Quick start
+
+This makes a 17-second video from the ready-made files in [`examples/mary-celeste`](examples/mary-celeste). It needs an internet connection for Edge TTS, but no API keys and no Node.js.
+
+**1. Create a project.** Note the project ID it prints, and use it in place of `<project-id>` below.
+
+```bash
+studio create "The mystery of the Mary Celeste, the ship found sailing without her crew" \
+  --template documentary --duration 17
+```
+
+**2. Add the creative package and review it.**
+
+```bash
+studio creative commit <project-id> \
+  --brief-file examples/mary-celeste/brief.json \
+  --research-file examples/mary-celeste/research.json \
+  --script-file examples/mary-celeste/script.json \
+  --storyboard-file examples/mary-celeste/storyboard.json
+
+studio inspect-creative <project-id>
+```
+
+**3. Create narration, captions, and the audio mix.**
+
+```bash
+studio audio generate <project-id>
+studio audio mix <project-id>
+```
+
+**4. Render.** Try a small preview first, then the full-size video.
+
+```bash
+studio render <project-id> --preview
+studio render <project-id> --with-audio
+```
+
+**5. Check the result.**
+
+```bash
+studio inspect-render <project-id>
+studio validate <project-id>
+```
+
+Your video is `projects/<project-id>/renders/final_v1.mp4`.
+
+To make your own, copy the example files and edit them, or ask a coding agent to write them. See the [creative workflow guide](docs/creative-workflow.md).
+
+## Exporting your video
+
+There is no separate export step. Finished files are ordinary files in the project folder, ready to copy or upload:
+
+| File | Contents |
+|---|---|
+| `renders/final_v1.mp4` | Final 1080×1920 video (H.264, AAC) |
+| `audio/subtitles/subtitles.srt`, `.vtt` | Captions to upload alongside the video |
+| `audio/mix/final_mix.wav` | Soundtrack only |
+| `script/script.md`, `research/research_report.md` | Script and sources, useful for the description |
+
+After quality checks pass, the project status is `review`. Watch the video, then upload it wherever you like.
+
+## Commands
+
+| Command | Purpose |
+|---|---|
+| `studio create` | Start a project from a prompt or text file |
+| `studio create-from-prompt` | Generate the whole creative package with an LLM |
+| `studio list`, `show`, `status` | Find and inspect projects |
+| `studio validate` | Check a project's files and consistency |
+| `studio creative research` | Search the web and store sources |
+| `studio creative budget` | Calculate the word budget for a voice and duration |
+| `studio creative commit` | Validate and save the brief, script, and storyboard |
+| `studio inspect-creative` | Read the creative package and see what is out of date |
+| `studio revise` | Change one creative artifact |
+| `studio creative plan`, `contract`, `regenerate` | Redo only what a change affects |
+| `studio reference ...` | Analyze reference videos |
+| `studio audio voices`, `generate`, `mix`, `inspect` | Produce and check audio |
+| `studio render` | Render a preview, one scene, or the final video |
+| `studio inspect-render` | Show stream details and quality results |
+| `studio doctor`, `studio audio doctor` | Check your setup |
+
+Add `--help` to any command for its options. Most project, creative, and reference commands accept `--json` for scripting.
+
+### Rendering options
+
+```bash
+studio render <project-id> --renderer hyperframes --with-audio
+studio render <project-id> --scene scene_02
+studio render <project-id> --with-audio --output-version v2
+```
+
+Existing renders are never replaced unless you pass `--overwrite`. Without `--with-audio` the video is silent.
+
+## Configuration
+
+No configuration is required. Optional settings are environment variables; [`.env.example`](.env.example) lists them all. The Studio does not read `.env` files by itself, so load yours first:
+
+```bash
+cp .env.example .env
+set -a; source .env; set +a
+```
+
+| Variable | Purpose |
+|---|---|
+| `TAVILY_API_KEY` or `BRAVE_API_KEY` | Web research |
+| `OPENROUTER_API_KEY` | `studio create-from-prompt` |
+| `STUDIO_CHROMIUM_PATH` | Chrome or Chromium, if not found automatically |
+| `STUDIO_KOKORO_CACHE_DIR` | Where local voice models are stored |
+| `STUDIO_PROJECTS_DIR`, `STUDIO_STATE_DIR` | Store projects or the database elsewhere |
+
+Per-video settings such as size, frame rate, duration, style, and renderer live in each project's `project.yaml`. Starting values come from `templates/shorts/`.
+
+## Quality checks
+
+Audio is checked after mixing and video after the final render. Reports are saved in the project's `quality/` folder. A final render that fails its checks does not reach `review`.
+
+These checks are technical. They can't judge whether the narration sounds natural, the story works, or the history is right: that review is yours.
+
+## Repository layout
 
 ```text
-draft ──▶ research ──▶ script ──▶ storyboard ──▶ assets ──▶ production ──▶ audio_generation ──▶ rendering ──▶ quality_check ──▶ review ──▶ approved ──▶ published
+src/studio/     Application code and the studio command
+docs/           Guides and technical documentation
+examples/       Ready-made creative packages to learn from
+templates/      Starting settings for new projects
+tests/          Automated tests
+scripts/        Maintenance scripts
+.agents/        Instructions for AI coding agents that operate the Studio
+projects/       Your videos (not tracked by Git)
+references/     Your reference videos and analyses (not tracked by Git)
+state/          Local project database (not tracked by Git)
 ```
 
-- Narration exceeding video duration fails explicitly (`AudioDurationMismatchError`); narration is never silently truncated.
-- Any modification to narration segments, music, SFX, subtitles, or `final_mix.wav` automatically invalidates any prior `final_video` approval in `approvals/approvals.json`.
+## Documentation
 
----
+- [Creative workflow](docs/creative-workflow.md): briefs, research, scripts, storyboards, and revisions
+- [Audio](docs/audio.md): voices, captions, music, and sound effects
+- [Rendering](docs/rendering.md): engines, scene types, and quality checks
+- [Reference videos](docs/reference-videos.md): analyzing pacing and style
+- [Architecture](docs/architecture.md): how the parts fit together
+- [Development](docs/development.md): tests and contribution rules
+- [YouTube upload add-on](docs/youtube-upload.md): optional, not needed to make videos
 
-## Troubleshooting & Current Limitations
+## Troubleshooting
 
-- **Edge TTS network errors**: Verify internet connectivity and voice spelling via `studio audio voices --provider edge_tts`.
-- **Kokoro unavailable**: Run `uv pip install -e ".[kokoro]"` and `studio audio setup-kokoro`.
-- **Narration longer than video**: Shorten narration text/pauses or extend scene durations in `storyboard/storyboard.json`.
-- **Known limitations**:
-  - `edge-tts` relies on an unofficial online endpoint; use `kokoro` for offline deterministic synthesis.
-  - Subtitle files are generated as independent `.srt`/`.vtt`/`.json` artifacts; automatic video burn-in and AI image/music generation or YouTube uploads belong to later stages.
-  - Standalone unattended `studio create-from-prompt` requires `OPENROUTER_API_KEY` (and `TAVILY_API_KEY` or `BRAVE_API_KEY` unless `--no-research` is set); coding-agent mode (`studio create` + `studio creative ...`) requires **no LLM API key**, and all creative tests run deterministically offline.
+| Problem | What to do |
+|---|---|
+| Edge TTS fails | Check your connection and the voice name with `studio audio voices`. For offline use, [set up Kokoro](docs/audio.md#kokoro-local). |
+| Audio check fails on long silence | Narration is much shorter than the video. Shorten scenes or add narration. |
+| Narration is longer than the video | Trim the script or lengthen scenes. Narration is never cut silently. |
+| Video check fails on black frames | Very dark scenes that fade into each other read as black. Use lighter backgrounds or another transition. |
+| "Output video already exists" | Use `--output-version v2`, or `--overwrite`. |
+| Project status is `failed` | Fix the cause, then [resume the project](docs/architecture.md#recovering-a-failed-project). |
+| 3D or `hyperframes` render fails | Run `studio doctor` and check the Node.js and HyperFrames rows. |
 
----
+## Limitations
 
-## Running Tests
-
-```bash
-.venv/bin/pytest -v
-```
+- Output is vertical 9:16 video, 10 to 60 seconds long.
+- The Studio does not generate images, music, or video footage. Supply your own, or use code-rendered scenes.
+- Captions are separate files. On-screen text is part of the scene design; word-by-word highlighting is available only in some `hyperframes` scenes.
+- Edge TTS is an unofficial interface to a Microsoft service and can change or stop working without notice.
+- Web research and standalone LLM mode depend on third-party services with their own keys and costs.
